@@ -172,9 +172,10 @@ fn load(path: &Path, env: &HookEnv) -> Result<Map<String, Value>, String> {
         return Err(bad());
     };
     match root.get("hooks") {
-        None | Some(Value::Object(_)) => Ok(root),
+        None => Ok(root),
+        Some(Value::Object(events)) if events.values().all(Value::is_array) => Ok(root),
         Some(_) => Err(format!(
-            "Couldn't read {} (\"hooks\" is not an object) — not changed",
+            "Couldn't read {} (\"hooks\" isn't in the expected format) — not changed",
             display_path(path, env)
         )),
     }
@@ -233,11 +234,12 @@ fn strip_ours(root: &mut Map<String, Value>, tool: Tool) {
             emptied.push(event.clone());
         }
     }
+    // shift_remove keeps the order of the user's remaining keys (plain remove swaps).
     for event in emptied {
-        hooks.remove(&event);
+        hooks.shift_remove(&event);
     }
     if had_any && hooks.is_empty() {
-        root.remove("hooks");
+        root.shift_remove("hooks");
     }
 }
 
@@ -270,20 +272,39 @@ fn add_ours(root: &mut Map<String, Value>, tool: Tool, exe: &str) {
     }
 }
 
+fn sibling(path: &Path, suffix: &str) -> PathBuf {
+    let mut s = path.as_os_str().to_owned();
+    s.push(suffix);
+    PathBuf::from(s)
+}
+
+/// Writes `bytes` to a new file with exactly `mode` (not widened by umask defaults).
+fn write_with_mode(path: &Path, bytes: &[u8], mode: u32) -> std::io::Result<()> {
+    use std::io::Write;
+    use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
+    let _ = fs::remove_file(path);
+    let mut f = fs::OpenOptions::new().write(true).create_new(true).mode(mode).open(path)?;
+    f.write_all(bytes)?;
+    f.set_permissions(fs::Permissions::from_mode(mode))
+}
+
 fn write(path: &Path, original: Option<&[u8]>, root: &Map<String, Value>, env: &HookEnv) -> Result<(), String> {
+    use std::os::unix::fs::PermissionsExt;
     let fail = |e: std::io::Error| format!("Couldn't write {}: {}", display_path(path, env), e);
+    // Follow a symlinked config (dotfiles managers) so the link itself survives.
+    let target = fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf());
+    let mode = fs::metadata(&target).map(|m| m.permissions().mode() & 0o7777).unwrap_or(0o644);
     if let Some(bytes) = original {
-        let mut bak = path.as_os_str().to_owned();
-        bak.push(".kurocat.bak");
-        fs::write(PathBuf::from(bak), bytes).map_err(fail)?;
+        write_with_mode(&sibling(path, ".kurocat.bak"), bytes, mode).map_err(fail)?;
     }
     let mut text = serde_json::to_string_pretty(&Value::Object(root.clone())).unwrap_or_default();
     text.push('\n');
-    let mut tmp = path.as_os_str().to_owned();
-    tmp.push(".kurocat.tmp");
-    let tmp = PathBuf::from(tmp);
-    fs::write(&tmp, text).map_err(fail)?;
-    fs::rename(&tmp, path).map_err(fail)
+    let tmp = sibling(&target, ".kurocat.tmp");
+    let result = write_with_mode(&tmp, text.as_bytes(), mode).and_then(|_| fs::rename(&tmp, &target));
+    if result.is_err() {
+        let _ = fs::remove_file(&tmp);
+    }
+    result.map_err(fail)
 }
 
 fn link_state(root: &Map<String, Value>, tool: Tool, exe: &str) -> LinkState {
@@ -394,6 +415,71 @@ mod tests {
                 .unwrap_or_else(|| panic!("{:?} payload not parsed", tool));
             assert_eq!(ev.status.as_deref(), Some("done"), "{:?}", tool);
         }
+    }
+
+    #[test]
+    fn writes_through_symlinked_config() {
+        let home = tmp_home("symlink", &[".claude", "dotfiles"]);
+        let target = home.join("dotfiles/settings.json");
+        fs::write(&target, "{\"model\":\"opus\"}").unwrap();
+        let link = home.join(".claude/settings.json");
+        std::os::unix::fs::symlink(&target, &link).unwrap();
+        connect(Tool::Claude, &env(&home, EXE)).unwrap();
+        assert!(fs::symlink_metadata(&link).unwrap().file_type().is_symlink());
+        assert!(fs::read_to_string(&target).unwrap().contains("--hook --source Claude"));
+    }
+
+    #[test]
+    fn preserves_file_mode_on_file_and_backup() {
+        use std::os::unix::fs::PermissionsExt;
+        let home = tmp_home("mode", &[".claude"]);
+        let path = home.join(".claude/settings.json");
+        fs::write(&path, "{\"env\":{\"TOKEN\":\"x\"}}").unwrap();
+        fs::set_permissions(&path, fs::Permissions::from_mode(0o600)).unwrap();
+        connect(Tool::Claude, &env(&home, EXE)).unwrap();
+        let mode = |p: &PathBuf| fs::metadata(p).unwrap().permissions().mode() & 0o777;
+        assert_eq!(mode(&path), 0o600);
+        assert_eq!(mode(&home.join(".claude/settings.json.kurocat.bak")), 0o600);
+    }
+
+    #[test]
+    fn disconnect_keeps_user_key_order() {
+        let home = tmp_home("order", &[".claude"]);
+        let path = home.join(".claude/settings.json");
+        fs::write(&path, "{\"model\":\"opus\"}").unwrap();
+        let e = env(&home, EXE);
+        connect(Tool::Claude, &e).unwrap();
+        let mut v = read_json(&path);
+        v["theme"] = json!("dark");
+        v["zz"] = json!(1);
+        fs::write(&path, v.to_string()).unwrap();
+        disconnect(Tool::Claude, &e).unwrap();
+        let keys: Vec<String> = read_json(&path).as_object().unwrap().keys().cloned().collect();
+        assert_eq!(keys, ["model", "theme", "zz"]);
+    }
+
+    #[test]
+    fn non_array_event_is_left_untouched() {
+        let home = tmp_home("nonarray", &[".claude"]);
+        let path = home.join(".claude/settings.json");
+        let bad = "{\"hooks\":{\"Stop\":{}}}";
+        fs::write(&path, bad).unwrap();
+        let err = connect(Tool::Claude, &env(&home, EXE)).unwrap_err();
+        assert!(err.contains("settings.json"), "{}", err);
+        assert_eq!(fs::read_to_string(&path).unwrap(), bad);
+    }
+
+    #[test]
+    fn tool_failure_does_not_meow() {
+        let ev = crate::mcp::parse_hook_payload(
+            &json!({"hook_event_name":"PostToolUseFailure","tool_name":"Bash"}),
+            Some("Claude"),
+            None,
+            None,
+        )
+        .unwrap();
+        assert_eq!(ev.status.as_deref(), Some("error"));
+        assert_eq!(ev.sound, Some(false));
     }
 
     #[test]

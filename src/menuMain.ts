@@ -937,8 +937,10 @@ function renderAgentHooks(): void {
   if (testBtn) testBtn.disabled = !agentStatuses.some((s) => s.state === 'connected');
   const noteEl = document.getElementById('agent-hook-note');
   if (noteEl) {
-    noteEl.textContent = agentNote;
-    noteEl.classList.toggle('hidden', !agentNote);
+    const serverOff = !settings.mcpEnabled && agentStatuses.some((s) => s.state === 'connected');
+    const note = serverOff ? t('menu.agent_server_off') : agentNote;
+    noteEl.textContent = note;
+    noteEl.classList.toggle('hidden', !note);
   }
 }
 
@@ -1285,7 +1287,7 @@ async function bootstrap(): Promise<void> {
           break;
         }
         case 'toggle-mcp':
-          void applySettingsPatch({ mcpEnabled: !settings.mcpEnabled });
+          void applySettingsPatch({ mcpEnabled: !settings.mcpEnabled }).then(renderAgentHooks);
           break;
         case 'toggle-switch-animation':
           void applySettingsPatch({ laoWuHandover: settings.laoWuHandover === false });
