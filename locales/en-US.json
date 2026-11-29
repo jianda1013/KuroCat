@@ -338,5 +338,8 @@
     "upd_task_check_failed": "Update check task failed: {err}",
     "upd_task_install_failed": "Update install task failed: {err}",
     "tail_save_failed": "Failed to save custom tail keys: {err}"
+  },
+  "studio": {
+    "title": "Cat Studio"
   }
 }

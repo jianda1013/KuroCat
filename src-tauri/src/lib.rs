@@ -1302,6 +1302,35 @@ async fn open_context_menu(app: AppHandle) -> Result<(), String> {
     Ok(())
 }
 
+/// Opens (or focuses) the Cat Studio window. `cat_id` = cat to edit; `None` = create a new cat.
+/// Async for the same reason as `open_context_menu`: building a window inside a sync command deadlocks.
+#[tauri::command]
+async fn open_cat_studio(app: AppHandle, cat_id: Option<String>) -> Result<(), String> {
+    close_context_menu(app.clone());
+    let cat_id = cat_id.map(|id| sanitize_cat_id(&id));
+    if let Some(existing) = app.get_webview_window("studio") {
+        let _ = app.emit_to("studio", "kuro-studio-load", cat_id);
+        let _ = existing.show();
+        let _ = existing.set_focus();
+        return Ok(());
+    }
+    let url = match &cat_id {
+        Some(id) => format!("studio.html?cat={id}"),
+        None => "studio.html".to_string(),
+    };
+    let win = tauri::WebviewWindowBuilder::new(&app, "studio", tauri::WebviewUrl::App(url.into()))
+        .title("Cat Studio")
+        .inner_size(720.0, 520.0)
+        .resizable(false)
+        .decorations(true)
+        .transparent(false)
+        .center()
+        .build()
+        .map_err(|e| e.to_string())?;
+    let _ = win.set_focus();
+    Ok(())
+}
+
 #[tauri::command]
 fn close_context_menu(app: AppHandle) {
     if let Some(menu_win) = app.get_webview_window("menu") {
@@ -3063,6 +3092,7 @@ pub fn run() {
             get_cats,
             save_studio_cat,
             delete_studio_cat,
+            open_cat_studio,
             get_game_active,
             get_tablet_active,
             get_gamepad_active,
