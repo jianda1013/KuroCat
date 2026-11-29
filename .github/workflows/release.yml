@@ -21,6 +21,34 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
+      - name: Verify tag matches app version
+        # The in-app updater compares the release tag with the version compiled into the binary.
+        # If they differ, the installed app keeps offering the same release forever.
+        env:
+          RELEASE_TAG: ${{ inputs.release_tag }}
+        run: |
+          TAG="$RELEASE_TAG"
+          if [[ -z "$TAG" && "${GITHUB_REF}" == refs/tags/v* ]]; then
+            TAG="${GITHUB_REF_NAME}"
+          fi
+          if [[ -z "$TAG" ]]; then
+            echo "No release tag; skipping version check."
+            exit 0
+          fi
+          WANT="${TAG#v}"
+          PKG=$(node -p "require('./package.json').version")
+          CONF=$(node -p "require('./src-tauri/tauri.conf.json').version")
+          CARGO=$(sed -n 's/^version *= *"\(.*\)".*/\1/p' src-tauri/Cargo.toml | head -1)
+          echo "tag=$WANT package.json=$PKG tauri.conf.json=$CONF Cargo.toml=$CARGO"
+          FAIL=0
+          for pair in "package.json:$PKG" "tauri.conf.json:$CONF" "Cargo.toml:$CARGO"; do
+            if [[ "${pair#*:}" != "$WANT" ]]; then
+              echo "::error::${pair%%:*} version ${pair#*:} does not match tag $TAG. Bump the version before tagging."
+              FAIL=1
+            fi
+          done
+          exit $FAIL
+
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
