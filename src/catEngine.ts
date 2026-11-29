@@ -21,7 +21,7 @@ import {
 } from './trackpad';
 import { catAudio, sampleTailYowlMouth } from './audio';
 import { resolveCustomSkin, type CatSkinConfig, type ResolvedSkin } from './catSkins';
-import { furFringe, headFurColor, ruffColor, type P2 } from './longHair2d';
+import { furFringe, headFurColor, plumeFringe, ruffColor, type P2 } from './longHair2d';
 import { DaFeiYuRenderer, type DaFeiYuLayout } from './dafeiyuRenderer';
 import { GAMEPAD_BTN, type GamepadInputState } from './gamepadTypes';
 import type { PetInteractionEvent, PetTapZone } from './petInteraction';
@@ -5389,6 +5389,7 @@ export class KuroCatEngine {
           const u = 0.08 + 0.92 * (i / 12); // start just off the body
           centre.push({ x: bez(u, startX, cp1X, cp2X, endX), y: bez(u, startY, cp1Y, cp2Y, endY) });
         }
+        const plume = plumeFringe(tailW);
         for (const side of [1, -1] as const) {
           const edge = centre.map((p, i) => {
             const a = centre[Math.max(0, i - 1)];
@@ -5396,9 +5397,16 @@ export class KuroCatEngine {
             const len = Math.hypot(b.x - a.x, b.y - a.y) || 1;
             const nx = ((b.y - a.y) / len) * side;
             const ny = (-(b.x - a.x) / len) * side;
-            return { x: p.x + nx * tailW * 0.42, y: p.y + ny * tailW * 0.42 };
+            return { x: p.x + nx * plume.offset, y: p.y + ny * plume.offset };
           });
-          this.drawFurRun(ctx, edge, side, { length: 7, spacing: 9, seed: side === 1 ? 83 : 89, inset: 4 }, tailGrad, s.outlineColor);
+          this.drawFurRun(
+            ctx,
+            edge,
+            side,
+            { length: plume.length, spacing: 9, seed: side === 1 ? 83 : 89, inset: 5, count: 10 },
+            tailGrad,
+            s.outlineColor,
+          );
         }
       } else if (s.tailFluffy) {
         ctx.fillStyle = s.tailTipColor;
@@ -8348,11 +8356,17 @@ export class KuroCatEngine {
     ctx: CanvasRenderingContext2D,
     run: readonly P2[],
     side: 1 | -1,
-    opts: { length: number; spacing: number; seed: number; inset: number },
+    opts: { length: number; spacing: number; seed: number; inset: number; count?: number },
     fill: string | CanvasGradient,
     outline: string | null,
   ): void {
-    const fringe = furFringe(run, { length: opts.length, spacing: opts.spacing, side, seed: opts.seed });
+    const fringe = furFringe(run, {
+      length: opts.length,
+      spacing: opts.spacing,
+      side,
+      seed: opts.seed,
+      count: opts.count,
+    });
     if (fringe.length < 3) return;
     const back: P2[] = [];
     for (let i = run.length - 1; i >= 0; i--) {
@@ -8396,14 +8410,15 @@ export class KuroCatEngine {
     ctx.shadowBlur = 0; /* perf: no per-frame blur */
     ctx.shadowOffsetY = 0;
     // Left side walks head→base going down: visual-left of "down" is +x (inward), so tips use side -1.
-    const runs: Array<[readonly Vec2[], 1 | -1, string, number]> = [
-      [leftPts.slice(0, headN), -1, headFill, 11],
-      [leftPts.slice(headN - 1, lastBody), -1, s.furColor, 23],
-      [rightPts.slice(0, headN), 1, headFill, 37],
-      [rightPts.slice(headN - 1, lastBody), 1, s.furColor, 41],
+    // Fixed tuft counts (from the rest pose) so typing sway / lean slide tufts instead of re-indexing.
+    const runs: Array<[readonly Vec2[], 1 | -1, string, number, number]> = [
+      [leftPts.slice(0, headN), -1, headFill, 11, 5],
+      [leftPts.slice(headN - 1, lastBody), -1, s.furColor, 23, 9],
+      [rightPts.slice(0, headN), 1, headFill, 37, 5],
+      [rightPts.slice(headN - 1, lastBody), 1, s.furColor, 41, 9],
     ];
-    for (const [run, side, fill, seed] of runs) {
-      this.drawFurRun(ctx, run, side, { length: 9, spacing: 15, seed, inset: 3 }, fill, s.outlineColor);
+    for (const [run, side, fill, seed, count] of runs) {
+      this.drawFurRun(ctx, run, side, { length: 9, spacing: 15, seed, inset: 3, count }, fill, s.outlineColor);
     }
 
     // Chest ruff: a tufted half-fan hanging from the neck, wider than the neck.
@@ -8418,7 +8433,11 @@ export class KuroCatEngine {
       arc.push({ x: cx + rx * Math.cos(a), y: neck.y + ry * Math.sin(a) });
     }
     // Walking left→right along the bottom, visual-left is up; tips hang down/out → side -1.
-    const fringe = furFringe(arc, { length: 12, spacing: 12, side: -1, seed: 59 });
+    const fringe = furFringe(arc, { length: 12, spacing: 12, side: -1, seed: 59, count: 11 });
+    if (fringe.length < 3) {
+      ctx.restore();
+      return;
+    }
     ctx.beginPath();
     this.traceFringe(ctx, fringe, true);
     ctx.quadraticCurveTo(cx, neck.y - ry * 0.25, fringe[0].x, fringe[0].y);
@@ -8450,6 +8469,10 @@ export class KuroCatEngine {
     const cheekY = this.spinePoint(0.30, breath).y - hcy;
     const cheekX = 60 * hwScale * (1 + jawSq * 0.11) * (isFox ? 0.88 : 1.0) - 3;
     const fill = headFurColor(s);
+    ctx.save();
+    ctx.shadowBlur = 0; /* perf: no per-frame blur */
+    ctx.shadowOffsetY = 0;
+    ctx.shadowColor = 'transparent';
     for (const sx of [-1, 1] as const) {
       const arc: P2[] = [];
       for (let i = 0; i <= 8; i++) {
@@ -8457,8 +8480,16 @@ export class KuroCatEngine {
         arc.push({ x: sx * (cheekX + 6 * Math.cos(a)), y: cheekY + 14 * Math.sin(a) });
       }
       // Walking downward: visual-left is +x; right cheek tips point +x → side 1, left cheek → -1.
-      this.drawFurRun(ctx, arc, sx === 1 ? 1 : -1, { length: 12, spacing: 9, seed: sx === 1 ? 71 : 73, inset: 8 }, fill, s.outlineColor);
+      this.drawFurRun(
+        ctx,
+        arc,
+        sx === 1 ? 1 : -1,
+        { length: 12, spacing: 9, seed: sx === 1 ? 71 : 73, inset: 8, count: 4 },
+        fill,
+        s.outlineColor,
+      );
     }
+    ctx.restore();
   }
 
   private drawCustomCatBody(

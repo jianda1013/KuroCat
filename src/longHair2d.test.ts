@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { furFringe, headFurColor, lightenHex, ruffColor } from './longHair2d';
+import { furFringe, headFurColor, lightenHex, plumeFringe, ruffColor } from './longHair2d';
 
 const line = [
   { x: 0, y: 0 },
@@ -77,5 +77,37 @@ describe('headFurColor', () => {
   });
   it('tuxedo uses fur', () => {
     expect(headFurColor({ pattern: 'tuxedo', furColor: '#151518', maskColor: null })).toBe('#151518');
+  });
+});
+
+describe('furFringe fixed count (no re-indexing as the body stretches)', () => {
+  const stretched = (len: number) => [
+    { x: 0, y: 0 },
+    { x: len, y: 0 },
+  ];
+
+  it('uses the given count regardless of path length', () => {
+    expect(furFringe(stretched(90), { length: 5, spacing: 10, side: 1, count: 9 })).toHaveLength(19);
+    expect(furFringe(stretched(110), { length: 5, spacing: 10, side: 1, count: 9 })).toHaveLength(19);
+  });
+
+  it('a small stretch only slides tufts a little', () => {
+    const a = furFringe(stretched(94), { length: 5, spacing: 10, side: 1, count: 9 });
+    const b = furFringe(stretched(96), { length: 5, spacing: 10, side: 1, count: 9 });
+    for (let i = 0; i < a.length; i++) {
+      expect(Math.abs(a[i].x - b[i].x)).toBeLessThanOrEqual(2.01);
+      expect(Math.abs(a[i].y - b[i].y)).toBeLessThan(1e-9);
+    }
+  });
+});
+
+describe('plumeFringe', () => {
+  it('tuft peaks clear the tail outline so the silhouette is feathery', () => {
+    for (const tailW of [24, 30, 36]) {
+      const g = plumeFringe(tailW);
+      const outlineRadius = (tailW + 3.4) / 2;
+      // quadratic apex reaches half the tip length; the shortest jitter is 0.75
+      expect(g.offset + g.length * 0.75 * 0.5).toBeGreaterThan(outlineRadius + 1);
+    }
   });
 });

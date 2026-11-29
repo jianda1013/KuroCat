@@ -14,6 +14,8 @@ export interface FringeOpts {
   /** 1 = tips on the visual left of the walking direction (canvas y-down), -1 = right. */
   side: 1 | -1;
   seed?: number;
+  /** Fixed tuft count. Pass it for animated outlines so tufts slide instead of re-indexing. */
+  count?: number;
 }
 
 /** Deterministic jitter in [0.75, 1.25] — never random per frame, so fur doesn't shimmer. */
@@ -49,7 +51,7 @@ export function furFringe(path: readonly P2[], opts: FringeOpts): P2[] {
   }
   const total = cum[cum.length - 1];
   if (total <= 0) return [];
-  const n = Math.max(1, Math.round(total / opts.spacing));
+  const n = Math.max(1, Math.round(opts.count ?? total / opts.spacing));
   const seg = total / n;
   const seed = opts.seed ?? 0;
   const out: P2[] = [];
@@ -62,6 +64,11 @@ export function furFringe(path: readonly P2[], opts: FringeOpts): P2[] {
     out.push({ x: p.x + ty * opts.side * len, y: p.y - tx * opts.side * len });
   }
   return out;
+}
+
+/** Plume tail fringe geometry: base on the stroke edge, tips long enough to clear the outline. */
+export function plumeFringe(tailW: number): { offset: number; length: number } {
+  return { offset: tailW * 0.5, length: 12 };
 }
 
 /** Mixes a hex colour toward white: c + (255 - c) * amount. */
