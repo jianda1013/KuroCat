@@ -30,7 +30,6 @@ import {
   applyDomTranslations,
   isMacPlatform,
   localizeBreedName,
-  normalizeLanguageSetting,
   setActiveLocale,
   t,
 } from './i18n';
@@ -857,10 +856,6 @@ function syncMenuUI(): void {
   document.querySelectorAll<HTMLButtonElement>('[data-fpscap]').forEach((btn) => {
     btn.classList.toggle('active', btn.dataset.fpscap === fpsCapStr);
   });
-  const langSetting = normalizeLanguageSetting(settings.language);
-  document.querySelectorAll<HTMLButtonElement>('[data-lang]').forEach((btn) => {
-    btn.classList.toggle('active', btn.dataset.lang === langSetting);
-  });
   if (tailModeBadgeEl) {
     tailModeBadgeEl.textContent = t(`menu.tail_badge_${tailMode}`);
   }
@@ -1101,7 +1096,7 @@ async function openTailPicker(): Promise<void> {
     tailPickerBarEl.classList.remove('hidden');
     syncMenuUI();
   } catch (error) {
-    console.error('加载自定义尾巴按键失败', error);
+    console.error('Failed to load custom tail keys', error);
   } finally {
     tailPickerLoading = false;
   }
@@ -1175,8 +1170,8 @@ async function confirmTailPicker(): Promise<void> {
       keyIds: [...tailPickerSelection],
     });
   } catch (error) {
-    console.error('保存自定义尾巴按键失败', error);
-    tailPickerStatusOverride = '保存失败，请重试';
+    console.error('Failed to save custom tail keys', error);
+    tailPickerStatusOverride = t('toast.tail_save_failed');
     syncTailPickerSelection();
     return;
   } finally {
@@ -1396,14 +1391,14 @@ async function triggerInstallUpdate(): Promise<void> {
   if (updateBusy || !latestUpdateInfo || !latestUpdateInfo.hasUpdate) return;
   updateBusy = true;
   closeContextMenu();
-  showUpdateToast(`⏳ 正在下载 v${latestUpdateInfo.latestVersion}...`, { busy: true });
-  setUpdateHint('下载中...', 'ready');
+  showUpdateToast(`⏳ ${t('toast.downloading', { ver: latestUpdateInfo.latestVersion })}`, { busy: true });
+  setUpdateHint(t('menu.downloading_short'), 'ready');
   try {
     await invoke('install_update', { info: latestUpdateInfo });
   } catch (err) {
     updateBusy = false;
     const msg = typeof err === 'string' ? err : String(err);
-    setUpdateHint('更新失败', 'error');
+    setUpdateHint(t('menu.update_failed_short'), 'error');
     showUpdateToast(`⚠ ${msg}`, { showOpen: true, autoHideMs: 6500 });
   }
 }
@@ -2458,19 +2453,13 @@ async function bootstrap(): Promise<void> {
 
   menuEl.addEventListener('click', (e) => {
     const target = (e.target as HTMLElement).closest<HTMLElement>(
-      '[data-action], [data-scale], [data-breed], [data-rendermode], [data-collar], [data-headphonemode], [data-tabletmode], [data-gamepadmode], [data-eyegazemode], [data-kblayout], [data-kborient], [data-pointer], [data-finish], [data-tailmode], [data-fpscap], [data-lang]',
+      '[data-action], [data-scale], [data-breed], [data-rendermode], [data-collar], [data-headphonemode], [data-tabletmode], [data-gamepadmode], [data-eyegazemode], [data-kblayout], [data-kborient], [data-pointer], [data-finish], [data-tailmode], [data-fpscap]',
     );
     if (!target) return;
 
     const fpsAttr = target.dataset.fpscap;
     if (fpsAttr === '0' || fpsAttr === '30') {
       void applySettingsPatch({ fpsCap: fpsAttr === '30' ? 30 : 0 });
-      return;
-    }
-
-    const langAttr = target.dataset.lang;
-    if (langAttr) {
-      void applySettingsPatch({ language: normalizeLanguageSetting(langAttr) });
       return;
     }
 

@@ -10,7 +10,6 @@ import {
   applyDomTranslations,
   isMacPlatform,
   localizeBreedName,
-  normalizeLanguageSetting,
   setActiveLocale,
   t,
 } from './i18n';
@@ -224,7 +223,6 @@ const peripheralsSummaryPillEl = document.getElementById('peripherals-summary-pi
 const emotionsSummaryPillEl = document.getElementById('emotions-summary-pill') as HTMLSpanElement | null;
 const treatFedBadgeEl = document.getElementById('treat-fed-badge') as HTMLSpanElement | null;
 const btnOpenTailPickerEl = document.getElementById('btn-open-tail-picker') as HTMLButtonElement | null;
-const langSelectEl = document.getElementById('lang-select') as HTMLSelectElement | null;
 const btnHeaderMacDiagEl = document.getElementById('btn-header-mac-diag') as HTMLButtonElement | null;
 const swAutostartEl = document.getElementById('sw-autostart') as HTMLButtonElement | null;
 const btnMacInputDiagEl = document.getElementById('btn-mac-input-diag') as HTMLButtonElement | null;
@@ -683,11 +681,6 @@ function syncUI(): void {
   document.querySelectorAll<HTMLButtonElement>('[data-fpscap]').forEach((btn) => {
     btn.classList.toggle('active', btn.dataset.fpscap === fpsCap);
   });
-
-  const langSetting = normalizeLanguageSetting(settings.language);
-  if (langSelectEl) {
-    langSelectEl.value = langSetting;
-  }
 
   const tailMode: TailKeyMode =
     settings.tailKeyMode === 'custom' ||
@@ -1231,13 +1224,6 @@ async function bootstrap(): Promise<void> {
     });
   });
 
-  if (langSelectEl) {
-    langSelectEl.addEventListener('change', () => {
-      void initReadyPromise.then(() => {
-        void applySettingsPatch({ language: normalizeLanguageSetting(langSelectEl.value) });
-      });
-    });
-  }
 
   let inTauri = true;
   try {
@@ -1266,10 +1252,8 @@ async function bootstrap(): Promise<void> {
   } catch (err) {
     inTauri = false;
     console.warn('Running menu outside Tauri IPC:', err);
-    // Allow static browser layout verification via ?lang=en-US&tab=system&obs=1&tail=custom
+    // Allow static browser layout verification via ?tab=system&obs=1&tail=custom
     const params = new URLSearchParams(window.location.search);
-    const qLang = params.get('lang');
-    if (qLang) settings.language = qLang;
     if (params.get('obs') === '1') settings.obsEnabled = true;
     if (params.get('live') === '1') settings.liveCaptureEnabled = true;
     if (params.get('mcp') === '0') settings.mcpEnabled = false;
@@ -1294,10 +1278,10 @@ async function bootstrap(): Promise<void> {
     // Populate all 7 built-in characters (+ optional ?custom=N for multi-skin layout verification outside Tauri)
     catList = [
       ...DEFAULT_BUILTIN_CATS.slice(0, 2),
-      { ...DEFAULT_BUILTIN_CATS[0], id: 'orange-tabby', name: '大橘猫', emoji: '🍊', furColor: '#e89844', accentColor: '#ff9f43', builtin: true },
-      { ...DEFAULT_BUILTIN_CATS[0], id: 'calico', name: '三花猫', emoji: '🌸', furColor: '#fbf7f0', accentColor: '#ff7eb3', builtin: true },
-      { ...DEFAULT_BUILTIN_CATS[0], id: 'tuxedo', name: '奶牛猫', emoji: '🐄', furColor: '#1a1b1f', accentColor: '#d0d7de', builtin: true },
-      { ...DEFAULT_BUILTIN_CATS[0], id: 'siamese', name: '暹罗猫', emoji: '☕', furColor: '#eee5d8', accentColor: '#c9a679', builtin: true },
+      { ...DEFAULT_BUILTIN_CATS[0], id: 'orange-tabby', name: 'Orange Tabby', emoji: '🍊', furColor: '#e89844', accentColor: '#ff9f43', builtin: true },
+      { ...DEFAULT_BUILTIN_CATS[0], id: 'calico', name: 'Calico', emoji: '🌸', furColor: '#fbf7f0', accentColor: '#ff7eb3', builtin: true },
+      { ...DEFAULT_BUILTIN_CATS[0], id: 'tuxedo', name: 'Tuxedo', emoji: '🐄', furColor: '#1a1b1f', accentColor: '#d0d7de', builtin: true },
+      { ...DEFAULT_BUILTIN_CATS[0], id: 'siamese', name: 'Siamese', emoji: '☕', furColor: '#eee5d8', accentColor: '#c9a679', builtin: true },
       DEFAULT_BUILTIN_CATS[2],
     ];
     const customN = Math.max(0, Math.min(24, Number(params.get('custom') || '0') || 0));
@@ -1305,7 +1289,7 @@ async function bootstrap(): Promise<void> {
       catList.push({
         ...DEFAULT_BUILTIN_CATS[0],
         id: `custom-pet-${i}`,
-        name: `定制萌宠 ${i}`,
+        name: `Custom Pet ${i}`,
         emoji: i % 2 === 0 ? '🦊' : '🐯',
         furColor: i % 3 === 0 ? '#7ec8e3' : i % 3 === 1 ? '#f4a261' : '#e76f51',
         accentColor: '#c8f538',

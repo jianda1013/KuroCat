@@ -8,6 +8,7 @@ import {
   resolveKeyByVk,
 } from './keyboardLayout';
 import { macbookFinishes } from './macbookFinish';
+import { t as i18nT } from './i18n';
 import { paintMacBookLegend } from './macbookLegend';
 import {
   drawClickMark,
@@ -816,7 +817,7 @@ export class KuroCatEngine {
       ctx.font = '700 6.4px "PingFang SC", "Microsoft YaHei", sans-serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText(spec.shortName.slice(0, 2), pillCx, 0.3);
+      ctx.fillText(spec.icon, pillCx, 0.3);
     }
 
     // Subtle satin foil highlight & flat heat-seal borders along top/bottom
@@ -7620,7 +7621,7 @@ export class KuroCatEngine {
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       const dots = performance.now() - this.privacyTypingAt < 350 ? ' • • •' : '';
-      const label = this.catBreed === 'dafeiyu' ? '🔒 非礼勿视 · 已隐藏按键' : '🔒 密码输入中 · 已隐藏按键';
+      const label = i18nT(this.catBreed === 'dafeiyu' ? 'privacy.no_peeking' : 'privacy.typing');
       ctx.fillText(label + dots, 0, 0);
       ctx.restore();
     }

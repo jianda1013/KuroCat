@@ -41,8 +41,8 @@ export interface TreatStatusSnapshot {
 export const TREAT_FLAVORS: Record<TreatFlavor, TreatFlavorSpec> = {
   tuna: {
     id: 'tuna',
-    name: '金枪鱼猫条',
-    shortName: '金枪鱼',
+    name: 'Tuna Treat',
+    shortName: 'Tuna',
     labelEn: 'MAGURO',
     icon: '🐟',
     pouchBase: '#f5efe4',
@@ -56,8 +56,8 @@ export const TREAT_FLAVORS: Record<TreatFlavor, TreatFlavorSpec> = {
   },
   chicken: {
     id: 'chicken',
-    name: '鲜鸡肉猫条',
-    shortName: '鲜鸡肉',
+    name: 'Chicken Treat',
+    shortName: 'Chicken',
     labelEn: 'SASAMI',
     icon: '🍗',
     pouchBase: '#f7f2e7',
@@ -71,8 +71,8 @@ export const TREAT_FLAVORS: Record<TreatFlavor, TreatFlavorSpec> = {
   },
   salmon: {
     id: 'salmon',
-    name: '三文鱼猫条',
-    shortName: '三文鱼',
+    name: 'Salmon Treat',
+    shortName: 'Salmon',
     labelEn: 'SALMON',
     icon: '🍣',
     pouchBase: '#f6efe9',
@@ -86,8 +86,8 @@ export const TREAT_FLAVORS: Record<TreatFlavor, TreatFlavorSpec> = {
   },
   bonito: {
     id: 'bonito',
-    name: '海盐鲣鱼猫条',
-    shortName: '海盐鲣鱼',
+    name: 'Bonito Treat',
+    shortName: 'Bonito',
     labelEn: 'KATSUO',
     icon: '🌊',
     pouchBase: '#f1f2ee',

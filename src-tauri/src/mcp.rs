@@ -1852,7 +1852,6 @@ fn tool_definitions() -> Value {
                     "privacyPasswordGuard": { "type": "boolean" },
                     "eyeGazeMode": { "type": "string", "enum": ["screen", "window"], "description": "Eye tracking reference: 'screen' (screen-center basis to avoid corner eye-rolling, default) or 'window' (classic pet-window-relative tracking)." },
                     "fpsCap": { "type": "integer", "enum": [0, 30, 60], "description": "Frame rate cap: 0 (auto 60), 30 (eco), or 60." },
-                    "language": { "type": "string", "enum": ["auto", "zh-TW", "en-US", "ja-JP", "ko-KR", "es-ES", "pt-BR", "ru-RU", "de-DE"] },
                     "obsEnabled": { "type": "boolean" },
                     "obsPort": { "type": "integer", "minimum": 1024, "maximum": 65535 },
                     "obsHidePet": { "type": "boolean" },
@@ -2154,9 +2153,6 @@ fn execute_tool(
             }
             if let Some(cap) = args.get("fpsCap").and_then(|v| v.as_u64()) {
                 s.fps_cap = crate::config::normalize_fps_cap(cap as u16);
-            }
-            if let Some(lang) = args.get("language").and_then(|v| v.as_str()) {
-                s.language = crate::config::normalize_language(lang);
             }
             if let Some(b) = args.get("obsEnabled").and_then(|v| v.as_bool()) {
                 s.obs_enabled = b;

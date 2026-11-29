@@ -1420,73 +1420,81 @@ pub mod macos_hook {
 
     pub fn show_macos_diagnostics_dialog() {
         std::thread::spawn(|| {
+            use crate::i18n::{t, tf};
+            let lang = crate::i18n::DEFAULT_LOCALE;
             let st = get_macos_input_status();
-            let ax_txt = if st.accessibility {
-                "已授权"
-            } else {
-                "未生效"
+            let granted = |ok: bool| {
+                t(lang, if ok { "native.diag_granted" } else { "native.diag_not_effective" })
             };
-            let listen_txt = if st.input_monitoring {
-                "已授权"
-            } else {
-                "未生效"
-            };
+            let ax_txt = granted(st.accessibility);
+            let listen_txt = granted(st.input_monitoring);
+            let running_keys =
+                |count: u64| tf(lang, "native.diag_running_keys", &[("count", count.to_string())]);
             let tap_txt = if st.tap_active && st.tap_has_keyboard {
-                format!("运行中（已收 {} 次按键）", st.tap_key_events)
+                running_keys(st.tap_key_events as u64)
             } else if st.tap_active {
-                "仅鼠标（缺少键盘权限）".to_string()
+                t(lang, "native.diag_mouse_only")
             } else {
-                "未运行".to_string()
+                t(lang, "native.diag_not_running")
             };
             let hid_txt = if st.hid_active {
-                format!(
-                    "运行中（已识别 {} 台键盘，已收 {} 次按键）",
-                    st.hid_device_count, st.hid_key_events
+                tf(
+                    lang,
+                    "native.diag_hid_running",
+                    &[
+                        ("devices", st.hid_device_count.to_string()),
+                        ("count", st.hid_key_events.to_string()),
+                    ],
                 )
             } else {
-                "未运行（需输入监控权限）".to_string()
+                t(lang, "native.diag_hid_need")
             };
             let appkit_txt = if st.appkit_active {
-                format!("运行中（已收 {} 次按键）", st.appkit_key_events)
+                running_keys(st.appkit_key_events as u64)
             } else {
-                "未运行（需辅助功能权限）".to_string()
+                t(lang, "native.diag_appkit_need")
             };
             let secure_txt = if st.secure_input_enabled {
                 match detect_secure_input_owner() {
-                    Some(owner) => format!("已锁定（被 {} 占用）", owner),
-                    None => "已锁定（其他应用开启了安全键盘输入）".to_string(),
+                    Some(owner) => tf(lang, "native.diag_secure_by", &[("owner", owner.to_string())]),
+                    None => t(lang, "native.diag_secure_locked"),
                 }
             } else {
-                "未锁定（正常）".to_string()
+                t(lang, "native.diag_secure_unlocked")
             };
             let tip = if !st.accessibility || !st.input_monitoring {
-                "若系统设置里开关亮着但这里显示「未生效」，说明更新版本后系统权限缓存过期：请直接点击托盘「重置旧权限并重新授权」，或在系统设置中先点「-」删除旧 KuroCat 再点「+」重新添加，然后完全退出并重开 KuroCat。"
+                tf(lang, "native.diag_tip_stale", &[("reset", t(lang, "tray.mac_reset_perms"))])
             } else if st.secure_input_enabled {
-                "检测到系统当前处于「安全键盘输入」锁定状态，macOS 会临时拦截所有全局键盘监听（常见于终端菜单开启了「安全键盘输入」、密码管理器或网银控件）。关闭对应应用或取消勾选后即可立即恢复。"
+                t(lang, "native.diag_tip_secure")
             } else if st.key_events_received == 0 {
-                "权限均已生效！请先随便敲几下键盘测试；若刚刚才打开权限或使用外置蓝牙键盘/Karabiner 仍无响应，请先完全退出 KuroCat（托盘「退出」）再重新打开，以刷新 macOS 15/26 进程级输入监控令牌。"
+                tf(lang, "native.diag_tip_no_keys", &[("quit", t(lang, "tray.quit"))])
             } else {
-                "键盘监听工作正常！"
+                t(lang, "native.diag_tip_ok")
             };
 
-            let msg = format!(
-                "辅助功能权限：{}\n输入监控权限：{}\nCGEventTap 通道：{}\nIOHIDManager 通道：{}\nAppKit 备用通道：{}\n安全键盘输入状态：{}\n累计全局按键：{} 次\n\n{}",
-                ax_txt,
-                listen_txt,
-                tap_txt,
-                hid_txt,
-                appkit_txt,
-                secure_txt,
-                st.key_events_received,
-                tip
+            let msg = tf(
+                lang,
+                "native.diag_body",
+                &[
+                    ("ax", ax_txt),
+                    ("listen", listen_txt),
+                    ("tap", tap_txt),
+                    ("hid", hid_txt),
+                    ("appkit", appkit_txt),
+                    ("secure", secure_txt),
+                    ("count", st.key_events_received.to_string()),
+                    ("tip", tip),
+                ],
             );
+            let escape = |s: &str| s.replace('\\', "\\\\").replace('"', "\\\"");
+            let title = escape(&t(lang, "native.diag_title"));
+            let ok = escape(&t(lang, "native.diag_ok"));
             let escaped = msg
                 .replace('\\', "\\\\")
                 .replace('"', "\\\"")
                 .replace('\n', "\\n");
             let script = format!(
-                "display dialog \"{}\" with title \"KuroCat 键盘监听诊断\" buttons {{\"确定\"}} default button \"确定\"",
-                escaped
+                "display dialog \"{escaped}\" with title \"{title}\" buttons {{\"{ok}\"}} default button \"{ok}\""
             );
             let _ = std::process::Command::new("osascript")
                 .args(["-e", &script])

@@ -232,7 +232,7 @@ pub fn set_yielded_below_remote_desktop(window: &WebviewWindow, yielded: bool) {
 }
 
 pub fn create_display_menu(app: &AppHandle) -> tauri::Result<Submenu<tauri::Wry>> {
-    let menu = Submenu::with_id(app, "mac_display_menu", "选择显示器", true)?;
+    let menu = Submenu::with_id(app, "mac_display_menu", crate::i18n::ui("native.display_menu"), true)?;
     app.manage(DisplayMenu(menu.clone()));
     refresh_menu(app)?;
 
@@ -260,13 +260,11 @@ pub fn refresh_menu(app: &AppHandle) -> tauri::Result<()> {
     let Some(mtm) = MainThreadMarker::new() else {
         return Ok(());
     };
-    let preferred = app
-        .state::<AppState>()
-        .settings
-        .lock()
-        .unwrap()
-        .display_id
-        .clone();
+    let (preferred, lang) = {
+        let state = app.state::<AppState>();
+        let settings = state.settings.lock().unwrap();
+        (settings.display_id.clone(), settings.language.clone())
+    };
     let connected = displays(mtm);
     let selected = preferred
         .as_deref()
@@ -277,9 +275,13 @@ pub fn refresh_menu(app: &AppHandle) -> tauri::Result<()> {
     }
     for (index, display) in connected.iter().enumerate() {
         let label = if index == 0 {
-            format!("{}（主显示器）", display.name)
+            crate::i18n::tf(&lang, "native.display_main", &[("name", display.name.clone())])
         } else {
-            format!("{}（显示器 {}）", display.name, index + 1)
+            crate::i18n::tf(
+                &lang,
+                "native.display_n",
+                &[("name", display.name.clone()), ("n", (index + 1).to_string())],
+            )
         };
         let item = CheckMenuItem::with_id(
             app,
@@ -294,7 +296,7 @@ pub fn refresh_menu(app: &AppHandle) -> tauri::Result<()> {
     let free = CheckMenuItem::with_id(
         app,
         FREE_PLACEMENT_ITEM,
-        "自由摆放",
+        crate::i18n::t(&lang, "native.display_free"),
         true,
         preferred.is_none(),
         None::<&str>,

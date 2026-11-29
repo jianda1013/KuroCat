@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="zh-TW">
+<html lang="en">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -11,7 +11,7 @@
     <div id="agent-bubble" class="agent-bubble-stack hidden" role="status" aria-live="polite"></div>
 
     <div id="update-toast" class="update-toast hidden" role="status" aria-live="polite">
-      <span class="update-toast-text" id="update-toast-text">✨ 新版本</span>
+      <span class="update-toast-text" id="update-toast-text">✨ New version</span>
       <button class="update-toast-btn hidden" id="btn-toast-install" data-i18n="toast.btn_install" type="button">立即更新</button>
       <button class="update-toast-btn hidden" id="btn-toast-unlock" data-i18n="toast.btn_unlock" type="button">解锁</button>
       <button class="update-toast-btn secondary hidden" id="btn-toast-open" data-i18n="toast.btn_open" type="button">打开发布页</button>
@@ -36,7 +36,7 @@
         title="关闭"
       ></button>
       <div class="tail-picker-top">
-        <span class="tail-picker-title" id="tail-picker-title">🐾 点击键盘勾选尾巴按键（已选 4 键）</span>
+        <span class="tail-picker-title" id="tail-picker-title">🐾 Click keys to assign tail pat (4 selected)</span>
         <button class="tail-picker-done" id="btn-tail-done" data-i18n="toast.tail_picker_done" type="button">完成</button>
       </div>
       <div class="tail-picker-actions">
@@ -50,7 +50,7 @@
     </div>
 
     <div id="context-menu" class="context-menu hidden">
-      <div class="menu-header" id="menu-header">🐈‍⬛ KuroCat 小黑猫</div>
+      <div class="menu-header" id="menu-header">🐈‍⬛ KuroCat</div>
       <div class="menu-scale-row">
         <div class="card-head">
           <span class="menu-scale-label" data-i18n="menu.section_breed">角色外观</span>
@@ -60,9 +60,9 @@
           </button>
         </div>
         <div class="breed-pills" id="breed-pills">
-          <button class="breed-pill active" data-breed="black">🐈‍⬛ 小黑猫</button>
-          <button class="breed-pill" data-breed="ragdoll">🐱 布偶猫</button>
-          <button class="breed-pill" data-breed="dafeiyu">🐳 大肥鱼</button>
+          <button class="breed-pill active" data-breed="black">🐈‍⬛ Black Cat</button>
+          <button class="breed-pill" data-breed="ragdoll">🐱 Ragdoll</button>
+          <button class="breed-pill" data-breed="dafeiyu">🐳 BigFish</button>
         </div>
       </div>
       <div class="menu-scale-row" id="render-mode-row">
@@ -196,7 +196,7 @@
       <div class="menu-scale-row">
         <div class="scale-header">
           <span class="menu-scale-label" data-i18n="menu.tail_label">尾巴拍键模式</span>
-          <span class="tail-mode-badge" id="tail-mode-badge">智能第三只手</span>
+          <span class="tail-mode-badge" id="tail-mode-badge">Smart 3rd Paw</span>
         </div>
         <div class="tail-mode-pills">
           <button class="kb-pill active" data-tailmode="smart" data-i18n="menu.tail_smart">智能</button>
@@ -206,7 +206,7 @@
         </div>
         <button class="tail-pick-trigger" data-action="open-tail-picker" id="btn-open-tail-picker" type="button">
           <span data-i18n="menu.tail_pick_btn">🐾 在键盘上点选尾巴按键</span>
-          <span class="menu-hint" id="tail-keys-count">4 键</span>
+          <span class="menu-hint" id="tail-keys-count">4 keys</span>
         </button>
       </div>
       <div class="menu-scale-row">
@@ -296,21 +296,10 @@
         </div>
       </div>
       <div class="menu-scale-row">
-        <span class="menu-scale-label" data-i18n="menu.perf_lang_label">帧率上限与界面语言</span>
+        <span class="menu-scale-label" data-i18n="menu.perf_lang_label">FPS Cap</span>
         <div class="kb-pills">
           <button class="kb-pill active" data-fpscap="0" data-i18n="menu.fps_auto" type="button">60 流畅</button>
           <button class="kb-pill" data-fpscap="30" data-i18n="menu.fps_eco" type="button">30 省电</button>
-        </div>
-        <div class="lang-pills">
-          <button class="kb-pill active" data-lang="auto" data-i18n="menu.lang_auto" type="button">跟随系统</button>
-          <button class="kb-pill" data-lang="zh-TW" type="button">繁體中文</button>
-          <button class="kb-pill" data-lang="en-US" type="button">English</button>
-          <button class="kb-pill" data-lang="ja-JP" type="button">日本語</button>
-          <button class="kb-pill" data-lang="ko-KR" type="button">한국어</button>
-          <button class="kb-pill" data-lang="es-ES" type="button">Español</button>
-          <button class="kb-pill" data-lang="pt-BR" type="button">Português</button>
-          <button class="kb-pill" data-lang="ru-RU" type="button">Русский</button>
-          <button class="kb-pill" data-lang="de-DE" type="button">Deutsch</button>
         </div>
       </div>
       <div class="menu-sep"></div>
@@ -318,7 +307,7 @@
         <span data-i18n="menu.reset_pos">重置位置到右下角</span>
       </button>
       <button class="menu-item" data-action="check-update" id="btn-check-update">
-        <span id="update-btn-label">检查更新</span>
+        <span id="update-btn-label">Check Update</span>
         <span class="menu-hint" id="update-hint">v5.1.3</span>
       </button>
       <button class="menu-item danger" data-action="quit">

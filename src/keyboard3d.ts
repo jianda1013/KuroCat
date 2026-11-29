@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { macbookFinishes } from './macbookFinish';
+import { getActiveLocale, t as i18nT } from './i18n';
 import { paintMacBookLegend } from './macbookLegend';
 import {
   drawClickMark,
@@ -481,7 +482,8 @@ function makeSoftShadowTexture(): THREE.CanvasTexture {
 }
 
 function makePrivacyTexture(): THREE.CanvasTexture {
-  const hit = miscTextureCache.get('privacy:shield');
+  const cacheKey = `privacy:shield:${getActiveLocale()}`;
+  const hit = miscTextureCache.get(cacheKey);
   if (hit) return hit;
   const pCanvas = document.createElement('canvas');
   pCanvas.width = 512;
@@ -492,14 +494,20 @@ function makePrivacyTexture(): THREE.CanvasTexture {
   pg.strokeStyle = 'rgba(244, 114, 182, 0.65)';
   pg.lineWidth = 6;
   pg.strokeRect(6, 6, 500, 148);
-  pg.font = 'bold 34px "Segoe UI", "PingFang SC", sans-serif';
+  const shieldText = i18nT('privacy.shield');
+  let fontPx = 34;
+  pg.font = `bold ${fontPx}px "Segoe UI", "PingFang SC", sans-serif`;
+  while (fontPx > 18 && pg.measureText(shieldText).width > 472) {
+    fontPx -= 1;
+    pg.font = `bold ${fontPx}px "Segoe UI", "PingFang SC", sans-serif`;
+  }
   pg.fillStyle = '#fbcfe8';
   pg.textAlign = 'center';
   pg.textBaseline = 'middle';
-  pg.fillText('🔒 密码防偷窥 · 已隐藏按键', 256, 80);
+  pg.fillText(shieldText, 256, 80);
   const pTex = new THREE.CanvasTexture(pCanvas);
   pTex.colorSpace = THREE.SRGBColorSpace;
-  miscTextureCache.set('privacy:shield', pTex);
+  miscTextureCache.set(cacheKey, pTex);
   return pTex;
 }
 

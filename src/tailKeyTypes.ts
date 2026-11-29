@@ -5,11 +5,11 @@ export const DEFAULT_TAIL_KEY_IDS: readonly string[] = ['enter', 'space', 'bs', 
 
 export const TAIL_KEY_PRESETS = {
   office: {
-    label: '回车空格',
+    label: 'Enter & Space',
     ids: ['enter', 'space', 'bs', 'esc'] as readonly string[],
   },
   rightFn: {
-    label: '方向/小键盘',
+    label: 'Arrows / Numpad',
     ids: [
       'up', 'down', 'left', 'right', 'enter', 'bs', 'rshift',
       'ins', 'home', 'pgup', 'del', 'end', 'pgdn',
@@ -18,7 +18,7 @@ export const TAIL_KEY_PRESETS = {
     ] as readonly string[],
   },
   edgeMods: {
-    label: '外侧功能键',
+    label: 'Edge Modifiers',
     ids: ['esc', 'tab', 'caps', 'lshift', 'lctrl', 'rshift', 'enter', 'bs'] as readonly string[],
   },
 } as const;

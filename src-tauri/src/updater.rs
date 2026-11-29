@@ -181,20 +181,20 @@ fn fetch_json_from_url(url: &str, accept: &str, connect_secs: &str, max_secs: &s
             url,
         ])
         .output()
-        .map_err(|e| format!("无法调用 curl 检查更新: {}", e))?;
+        .map_err(|e| crate::i18n::uif("native.upd_curl_failed", &[("err", e.to_string())]))?;
 
     if !output.status.success() {
         let stderr = String::from_utf8_lossy(&output.stderr).trim().to_string();
         return Err(if stderr.is_empty() {
-            "连接更新服务器失败，请检查网络或代理".to_string()
+            crate::i18n::ui("native.upd_network")
         } else {
-            format!("检查更新失败: {}", stderr)
+            crate::i18n::uif("native.upd_check_failed", &[("err", stderr)])
         });
     }
 
     let text = String::from_utf8_lossy(&output.stdout).trim().to_string();
     if text.is_empty() {
-        return Err("更新接口返回空响应".to_string());
+        return Err(crate::i18n::ui("native.upd_empty"));
     }
     Ok(text)
 }
@@ -215,7 +215,7 @@ fn fetch_latest_release_json() -> Result<String, String> {
 pub fn check_latest_update() -> Result<UpdateInfo, String> {
     let raw_json = fetch_latest_release_json()?;
     let rel: GhRelease = serde_json::from_str(&raw_json)
-        .map_err(|e| format!("解析最新版本信息失败: {}", e))?;
+        .map_err(|e| crate::i18n::uif("native.upd_parse_failed", &[("err", e.to_string())]))?;
 
     let latest_clean = rel
         .tag_name
@@ -280,7 +280,7 @@ fn install_macos_update(app: &AppHandle, info: &UpdateInfo) -> Result<(), String
     let url = info
         .download_url
         .as_deref()
-        .ok_or_else(|| "未找到匹配的 macOS 更新包".to_string())?;
+        .ok_or_else(|| crate::i18n::ui("native.upd_no_asset"))?;
     let asset_name = info
         .asset_name
         .as_deref()
@@ -298,7 +298,7 @@ fn install_macos_update(app: &AppHandle, info: &UpdateInfo) -> Result<(), String
     emit_progress(
         app,
         "downloading",
-        format!("正在下载 macOS v{}...", info.latest_version),
+        crate::i18n::uif("native.upd_downloading", &[("ver", info.latest_version.clone())]),
         Some(info.clone()),
     );
 
@@ -321,10 +321,10 @@ fn install_macos_update(app: &AppHandle, info: &UpdateInfo) -> Result<(), String
             url,
         ])
         .output()
-        .map_err(|e| format!("下载失败: {}", e))?;
+        .map_err(|e| crate::i18n::uif("native.upd_download_failed", &[("err", e.to_string())]))?;
 
     if !dl.status.success() {
-        return Err("下载 macOS 更新包失败".to_string());
+        return Err(crate::i18n::ui("native.upd_download_pkg_failed"));
     }
 
     // Verify SHA-256 if GitHub Release provided a digest
@@ -332,17 +332,17 @@ fn install_macos_update(app: &AppHandle, info: &UpdateInfo) -> Result<(), String
         emit_progress(
             app,
             "verifying",
-            "正在校验安装包完整性...",
+            crate::i18n::ui("native.upd_verifying"),
             Some(info.clone()),
         );
         let shasum = Command::new("/usr/bin/shasum")
             .args(["-a", "256", archive_path.to_str().unwrap_or("")])
             .output()
-            .map_err(|e| format!("校验失败: {}", e))?;
+            .map_err(|e| crate::i18n::uif("native.upd_verify_failed", &[("err", e.to_string())]))?;
         let out_str = String::from_utf8_lossy(&shasum.stdout);
         let actual = out_str.split_whitespace().next().unwrap_or("").to_ascii_lowercase();
         if actual != expected_sha.to_ascii_lowercase() {
-            return Err("安装包 SHA-256 校验未通过".to_string());
+            return Err(crate::i18n::ui("native.upd_sha_mismatch"));
         }
     }
 
@@ -356,9 +356,9 @@ fn install_macos_update(app: &AppHandle, info: &UpdateInfo) -> Result<(), String
             extract_dir.to_str().unwrap_or(""),
         ])
         .output()
-        .map_err(|e| format!("解压失败: {}", e))?;
+        .map_err(|e| crate::i18n::uif("native.upd_unzip_failed", &[("err", e.to_string())]))?;
     if !untar.status.success() {
-        return Err("解压更新包失败".to_string());
+        return Err(crate::i18n::ui("native.upd_unzip_pkg_failed"));
     }
 
     // Find extracted .app (KuroCat.app or KuroCatPet.app)
@@ -374,7 +374,7 @@ fn install_macos_update(app: &AppHandle, info: &UpdateInfo) -> Result<(), String
                 }
             })
         })
-        .ok_or_else(|| "更新包内未找到 .app 程序".to_string())?;
+        .ok_or_else(|| crate::i18n::ui("native.upd_no_app"))?;
 
     // Clear quarantine flag so macOS Gatekeeper won't block the freshly updated open-source app
     let _ = Command::new("/usr/bin/xattr")
@@ -384,7 +384,7 @@ fn install_macos_update(app: &AppHandle, info: &UpdateInfo) -> Result<(), String
     emit_progress(
         app,
         "installing",
-        format!("正在安装 v{} 并重启...", info.latest_version),
+        crate::i18n::uif("native.upd_installing", &[("ver", info.latest_version.clone())]),
         Some(info.clone()),
     );
 
@@ -421,7 +421,7 @@ fn install_macos_update(app: &AppHandle, info: &UpdateInfo) -> Result<(), String
     Command::new("/bin/sh")
         .args(["-c", &swap_sh])
         .spawn()
-        .map_err(|e| format!("启动更新脚本失败: {}", e))?;
+        .map_err(|e| crate::i18n::uif("native.upd_script_failed", &[("err", e.to_string())]))?;
 
     // Immediately pause hooks, close overlays & release the single-instance lock so the
     // NSIS installer or restarted portable binary never hits a file/mutex race (#73, #74).
@@ -442,7 +442,7 @@ pub fn perform_update_install(app: &AppHandle, info: UpdateInfo) -> Result<(), S
         emit_progress(
             app,
             "up_to_date",
-            format!("已是最新版本 v{}", info.current_version),
+            crate::i18n::uif("toast.up_to_date", &[("ver", info.current_version.clone())]),
             Some(info),
         );
         return Ok(());
@@ -509,7 +509,7 @@ pub fn start_background_update_checker(app: AppHandle) {
                     emit_progress(
                         &app,
                         "available",
-                        format!("发现新版本 v{}", info.latest_version),
+                        crate::i18n::uif("toast.available", &[("ver", info.latest_version.clone())]),
                         Some(info),
                     );
                 }

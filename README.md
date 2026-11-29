@@ -39,7 +39,6 @@
 - **65% / 108-key keyboard & independent mouse** — layout and perspective flip, customizable tail-key patting, distinct L/R/M click highlights, floating key bubbles.
 - **Password privacy guard** — detects macOS password fields, stops forwarding keystrokes, and the cat closes its eyes.
 - **OBS alpha source** — native transparent browser-source overlay, multi-monitor pinning, fullscreen Space support.
-- **8 UI languages** — English, 繁體中文, 日本語, 한국어, Español, Português, Русский, Deutsch.
 
 ## 🛠️ Build from Source
 

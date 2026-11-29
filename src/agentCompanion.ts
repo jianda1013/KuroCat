@@ -1,4 +1,68 @@
 import { catAudio } from './audio';
+import { t as tr } from './i18n';
+
+/**
+ * Status phrases sent by KuroCat's MCP server and by the agent plugins/hooks it installs.
+ * They act as wire codes (already-installed plugins keep sending them), so translate them
+ * into the active UI language at display time instead of changing what the senders emit.
+ */
+const AGENT_TEXT_KEYS: Record<string, string> = {
+  '处理任务中…': 'agent.processing',
+  '写代码中…': 'agent.writing_code',
+  '运行命令中…': 'agent.running_command',
+  '查阅资料中…': 'agent.researching',
+  '查资料中…': 'agent.researching',
+  '阅读代码中…': 'agent.reading_code',
+  '协作处理中…': 'agent.collaborating',
+  '调用工具中…': 'agent.calling_tool',
+  '思考中…': 'agent.thinking',
+  '思考准备中…': 'agent.preparing',
+  '思考分析中…': 'agent.analyzing',
+  '思考写代码中…': 'agent.thinking_coding',
+  '等你确认操作': 'agent.waiting',
+  '等待你确认操作': 'agent.waiting',
+  '等你确认审批': 'agent.waiting_approval',
+  '等你确认权限': 'agent.waiting_permission',
+  '任务完成！': 'agent.done',
+  '任务出错了': 'agent.error',
+  '已连接，待命中': 'agent.connected',
+  '工具执行出错': 'agent.tool_error',
+  '工具执行失败': 'agent.tool_failed',
+  '整理结果中…': 'agent.summarizing',
+  '执行任务中…': 'agent.executing',
+  '继续处理中…': 'agent.continuing',
+  '达到上下文上限': 'agent.context_limit',
+  '搜索项目中…': 'agent.searching',
+  '调度子任务中…': 'agent.dispatching',
+  '执行工具中…': 'agent.running_tool',
+  '重试中…': 'agent.retrying',
+};
+const AGENT_CALLING_NAMED = /^调用\s*(.+?)…$/;
+const AGENT_SOURCE_KEYS: Record<string, string> = {
+  '豆包工作版': 'agent.source_doubao',
+  '千问': 'agent.source_qwen',
+};
+
+/** Translate known default status phrases (also inside "a · b" composites); pass anything else through. */
+export function localizeAgentText(text: string): string {
+  if (!text) return text;
+  return text
+    .split(' · ')
+    .map((segment) => {
+      const trimmed = segment.trim();
+      const key = AGENT_TEXT_KEYS[trimmed];
+      if (key) return tr(key);
+      const named = AGENT_CALLING_NAMED.exec(trimmed);
+      if (named) return tr('agent.calling_named', { tool: named[1] });
+      return segment;
+    })
+    .join(' · ');
+}
+
+function localizeAgentLabel(label: string): string {
+  const key = AGENT_SOURCE_KEYS[label.trim()];
+  return key ? tr(key) : label;
+}
 
 export type AgentStatusKind = 'working' | 'thinking' | 'waiting' | 'done' | 'error' | 'idle';
 export type AgentActionKind =
@@ -236,7 +300,7 @@ export class AgentCompanionController {
         this.showBubble(
           sessionKey,
           displayLabel,
-          ev.text || '写代码中…',
+          ev.text || tr('agent.writing_code'),
           'working',
           'working',
           wantAutoType,
@@ -251,7 +315,7 @@ export class AgentCompanionController {
         this.showBubble(
           sessionKey,
           displayLabel,
-          ev.text || '思考中…',
+          ev.text || tr('agent.thinking'),
           'thinking',
           'thinking',
           wantAutoType,
@@ -265,7 +329,7 @@ export class AgentCompanionController {
         this.showBubble(
           sessionKey,
           displayLabel,
-          ev.text || '等你确认操作',
+          ev.text || tr('agent.waiting'),
           'waiting',
           'waiting',
           false,
@@ -286,7 +350,7 @@ export class AgentCompanionController {
         this.showBubble(
           sessionKey,
           displayLabel,
-          ev.text || '任务完成！',
+          ev.text || tr('agent.done'),
           'done',
           'done',
           false,
@@ -302,7 +366,7 @@ export class AgentCompanionController {
         this.showBubble(
           sessionKey,
           displayLabel,
-          ev.text || '任务出错了',
+          ev.text || tr('agent.error'),
           'error',
           'error',
           false,
@@ -512,6 +576,8 @@ export class AgentCompanionController {
   ): void {
     const host = this.bubbleEl;
     if (!host) return;
+    text = localizeAgentText(text);
+    label = localizeAgentLabel(label);
     this.pruneOrphans();
 
     let entry = this.bubbles.get(key);

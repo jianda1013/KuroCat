@@ -375,7 +375,7 @@ pub fn normalize_fps_cap(raw: u16) -> u16 {
 }
 
 pub fn default_language() -> String {
-    "auto".to_string()
+    crate::i18n::DEFAULT_LOCALE.to_string()
 }
 
 pub fn default_treat_flavor() -> String {
