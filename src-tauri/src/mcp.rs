@@ -1,5 +1,5 @@
 use crate::cats::{
-    all_cats, cat_exists, cat_schema_guide, cats_path, delete_custom_cat, patch_custom_cat,
+    all_cats, cat_exists, cat_schema_guide, activate_cat, cats_path, delete_cat_with_fallback, patch_custom_cat,
     sanitize_cat_id, upsert_custom_cat, CatSkinConfig,
 };
 use crate::config::{load_settings, save_settings, set_autostart};
@@ -1973,9 +1973,7 @@ fn execute_tool(
                         .and_then(|v| v.as_bool())
                         .unwrap_or(true);
                     if activate {
-                        let mut s = load_settings();
-                        s.cat_breed = saved.id.clone();
-                        save_settings(&s);
+                        activate_cat(&saved.id);
                     }
                     on_change();
                     ok_text(json!({
@@ -2001,9 +1999,7 @@ fn execute_tool(
                         .and_then(|v| v.as_bool())
                         .unwrap_or(true);
                     if activate {
-                        let mut s = load_settings();
-                        s.cat_breed = saved.id.clone();
-                        save_settings(&s);
+                        activate_cat(&saved.id);
                     }
                     on_change();
                     ok_text(json!({
@@ -2041,14 +2037,9 @@ fn execute_tool(
                 return err_text("Missing required 'id' string argument.");
             };
             let id = sanitize_cat_id(id_raw);
-            match delete_custom_cat(&id) {
+            match delete_cat_with_fallback(&id) {
                 Ok(removed) => {
                     if removed {
-                        let mut s = load_settings();
-                        if s.cat_breed == id && !cat_exists(&id) {
-                            s.cat_breed = "black".to_string();
-                            save_settings(&s);
-                        }
                         on_change();
                         ok_text(json!({
                             "status": "deleted",

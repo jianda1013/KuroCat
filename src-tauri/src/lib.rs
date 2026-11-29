@@ -661,6 +661,20 @@ fn get_cats() -> Vec<CatSkinConfig> {
 }
 
 #[tauri::command]
+fn save_studio_cat(app: AppHandle, cat: CatSkinConfig, is_new: bool) -> Result<CatSkinConfig, String> {
+    let saved = cats::save_cat_and_maybe_activate(cat, true, is_new)?;
+    reload_and_emit_all(&app);
+    Ok(saved)
+}
+
+#[tauri::command]
+fn delete_studio_cat(app: AppHandle, id: String) -> Result<bool, String> {
+    let removed = cats::delete_cat_with_fallback(&id)?;
+    reload_and_emit_all(&app);
+    Ok(removed)
+}
+
+#[tauri::command]
 fn get_game_active() -> bool {
     game_detect::is_game_active()
 }
@@ -3047,6 +3061,8 @@ pub fn run() {
             get_resolved_locale,
             trim_idle_memory,
             get_cats,
+            save_studio_cat,
+            delete_studio_cat,
             get_game_active,
             get_tablet_active,
             get_gamepad_active,
