@@ -7,7 +7,7 @@ cask "kurocat-mac" do
 
   url "https://github.com/jianda1013/KuroCat/releases/download/v#{version}/KuroCat-Mac-v#{version}-macos-universal.dmg"
   name "KuroCat Mac"
-  desc "3D/2D desktop typing cat and AI coding companion (macOS fork of KuroCat)"
+  desc "3D/2D desktop typing cat and AI coding companion (fork of KuroCat)"
   homepage "https://github.com/jianda1013/KuroCat"
 
   livecheck do
@@ -25,8 +25,8 @@ cask "kurocat-mac" do
                    args: ["-dr", "com.apple.quarantine", "#{appdir}/KuroCat Mac.app"]
   end
 
-  uninstall quit:      "com.jianda1013.kurocat-mac",
-            launchctl: "com.jianda1013.kurocat-mac"
+  uninstall launchctl: "com.jianda1013.kurocat-mac",
+            quit:      "com.jianda1013.kurocat-mac"
 
   zap trash: [
     "~/Library/Application Support/kurocat-mac",
