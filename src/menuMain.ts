@@ -888,6 +888,108 @@ async function copyAgentHooksConfig(): Promise<void> {
   }
 }
 
+type AgentTool = 'claude' | 'codex' | 'cursor';
+type AgentLinkState = 'notInstalled' | 'notConnected' | 'connected' | 'needsReconnect';
+interface AgentToolStatus {
+  tool: AgentTool;
+  state: AgentLinkState;
+  configPath: string;
+  error: string | null;
+}
+
+let agentStatuses: AgentToolStatus[] = [];
+let agentNote = '';
+const agentRowErrors: Partial<Record<AgentTool, string>> = {};
+
+const AGENT_STATE_LABEL: Record<AgentLinkState, string> = {
+  notInstalled: 'menu.agent_not_installed',
+  notConnected: 'menu.agent_not_connected',
+  connected: 'menu.agent_connected',
+  needsReconnect: 'menu.agent_needs_reconnect',
+};
+const AGENT_BUTTON_LABEL: Partial<Record<AgentLinkState, string>> = {
+  notConnected: 'menu.agent_connect',
+  connected: 'menu.agent_disconnect',
+  needsReconnect: 'menu.agent_reconnect',
+};
+
+function renderAgentHooks(): void {
+  for (const st of agentStatuses) {
+    const row = document.querySelector<HTMLElement>(`.agent-hook-row[data-tool="${st.tool}"]`);
+    if (!row) continue;
+    row.dataset.state = st.state;
+    const label = row.querySelector<HTMLElement>('.agent-hook-label');
+    if (label) label.textContent = t(AGENT_STATE_LABEL[st.state]);
+    const btn = row.querySelector<HTMLButtonElement>('.agent-hook-btn');
+    const btnKey = AGENT_BUTTON_LABEL[st.state];
+    if (btn) {
+      btn.classList.toggle('hidden', !btnKey);
+      btn.textContent = btnKey ? t(btnKey) : '';
+    }
+    const errEl = row.querySelector<HTMLElement>('.agent-hook-error');
+    const err = agentRowErrors[st.tool] ?? st.error ?? '';
+    if (errEl) {
+      errEl.textContent = err;
+      errEl.classList.toggle('hidden', !err);
+    }
+  }
+  const testBtn = document.getElementById('btn-agent-hook-test') as HTMLButtonElement | null;
+  if (testBtn) testBtn.disabled = !agentStatuses.some((s) => s.state === 'connected');
+  const noteEl = document.getElementById('agent-hook-note');
+  if (noteEl) {
+    const serverOff = !settings.mcpEnabled && agentStatuses.some((s) => s.state === 'connected');
+    const note = serverOff ? t('menu.agent_server_off') : agentNote;
+    noteEl.textContent = note;
+    noteEl.classList.toggle('hidden', !note);
+  }
+}
+
+async function refreshAgentHooks(): Promise<void> {
+  try {
+    agentStatuses = await invoke<AgentToolStatus[]>('agent_hooks_status');
+  } catch (err) {
+    console.error('Failed to read AI tool hook status:', err);
+  }
+  renderAgentHooks();
+}
+
+async function ensureHookServerOn(): Promise<void> {
+  if (!settings.mcpEnabled) {
+    await applySettingsPatch({ mcpEnabled: true });
+  }
+}
+
+async function toggleAgentHook(tool: AgentTool): Promise<void> {
+  const current = agentStatuses.find((s) => s.tool === tool);
+  if (!current || current.state === 'notInstalled') return;
+  const connecting = current.state !== 'connected';
+  delete agentRowErrors[tool];
+  try {
+    await invoke<AgentToolStatus>(connecting ? 'agent_hooks_connect' : 'agent_hooks_disconnect', { tool });
+    if (connecting) {
+      await ensureHookServerOn();
+      agentNote = t('menu.agent_restart_note') + (tool === 'codex' ? ` ${t('menu.agent_codex_trust_note')}` : '');
+    } else {
+      agentNote = '';
+    }
+  } catch (err) {
+    agentRowErrors[tool] = String(err);
+  }
+  await refreshAgentHooks();
+}
+
+async function testAgentHook(): Promise<void> {
+  const first = agentStatuses.find((s) => s.state === 'connected');
+  if (!first) return;
+  try {
+    await ensureHookServerOn();
+    await invoke<string>('agent_hooks_test', { tool: first.tool });
+  } catch (err) {
+    agentRowErrors[first.tool] = String(err);
+    renderAgentHooks();
+  }
+}
+
 async function copyObsUrl(): Promise<void> {
   const hint = document.getElementById('obs-copy-hint');
   try {
@@ -1185,7 +1287,7 @@ async function bootstrap(): Promise<void> {
           break;
         }
         case 'toggle-mcp':
-          void applySettingsPatch({ mcpEnabled: !settings.mcpEnabled });
+          void applySettingsPatch({ mcpEnabled: !settings.mcpEnabled }).then(renderAgentHooks);
           break;
         case 'toggle-switch-animation':
           void applySettingsPatch({ laoWuHandover: settings.laoWuHandover === false });
@@ -1195,6 +1297,14 @@ async function bootstrap(): Promise<void> {
           break;
         case 'copy-hooks':
           void copyAgentHooksConfig();
+          break;
+        case 'agent-hook-toggle': {
+          const tool = target.dataset.tool;
+          if (tool === 'claude' || tool === 'codex' || tool === 'cursor') void toggleAgentHook(tool);
+          break;
+        }
+        case 'agent-hook-test':
+          void testAgentHook();
           break;
         case 'open-tail-picker':
           void invoke('open_tail_picker_from_menu');
@@ -1300,6 +1410,7 @@ async function bootstrap(): Promise<void> {
   syncUI();
   renderFooterUpdateState();
   switchTab(activeTab);
+  void refreshAgentHooks();
   resolveInitReady();
 
   if (btnBreedCollapseEl) {
@@ -1545,6 +1656,7 @@ async function bootstrap(): Promise<void> {
         invoke<string>('get_pause_hotkey_status').catch(() => 'active'),
       ]);
       settings = latestSettings;
+      void refreshAgentHooks();
       recordingPauseHotkey = false;
       if (hkStatus === 'active' || hkStatus === 'conflict' || hkStatus === 'disabled') {
         pauseHotkeyStatus = hkStatus;

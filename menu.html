@@ -729,6 +729,31 @@
               </span>
               <span class="toggle-track" aria-hidden="true"><span class="toggle-thumb"></span></span>
             </button>
+            <div class="agent-hooks" id="agent-hooks">
+              <div class="agent-hooks-title" data-i18n="menu.agent_section">AI Companion</div>
+              <div class="agent-hook-row" data-tool="claude">
+                <span class="agent-hook-name" data-i18n="menu.agent_claude">Claude Code</span>
+                <span class="agent-hook-state"><span class="agent-hook-dot"></span><span class="agent-hook-label"></span></span>
+                <button class="mcp-copy-btn agent-hook-btn" data-action="agent-hook-toggle" data-tool="claude" type="button"></button>
+                <div class="agent-hook-error hidden"></div>
+              </div>
+              <div class="agent-hook-row" data-tool="codex">
+                <span class="agent-hook-name" data-i18n="menu.agent_codex">Codex</span>
+                <span class="agent-hook-state"><span class="agent-hook-dot"></span><span class="agent-hook-label"></span></span>
+                <button class="mcp-copy-btn agent-hook-btn" data-action="agent-hook-toggle" data-tool="codex" type="button"></button>
+                <div class="agent-hook-error hidden"></div>
+              </div>
+              <div class="agent-hook-row" data-tool="cursor">
+                <span class="agent-hook-name" data-i18n="menu.agent_cursor">Cursor</span>
+                <span class="agent-hook-state"><span class="agent-hook-dot"></span><span class="agent-hook-label"></span></span>
+                <button class="mcp-copy-btn agent-hook-btn" data-action="agent-hook-toggle" data-tool="cursor" type="button"></button>
+                <div class="agent-hook-error hidden"></div>
+              </div>
+              <button class="mcp-copy-btn agent-hook-test" data-action="agent-hook-test" id="btn-agent-hook-test" type="button" disabled>
+                <span data-i18n="menu.agent_test">Test — make the cat meow</span>
+              </button>
+              <div class="agent-hook-note hidden" id="agent-hook-note"></div>
+            </div>
             <div class="collapsible-body" id="mcp-card-body">
               <div class="mcp-copy-row">
                 <button class="mcp-copy-btn" data-action="copy-mcp" id="btn-copy-mcp" type="button">

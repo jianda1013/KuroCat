@@ -1186,6 +1186,84 @@ body.menu-window-body {
   font-weight: 600;
 }
 
+/* AI Companion: one-click hook connect for Claude Code / Codex / Cursor */
+.agent-hooks {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 4px 9px 6px;
+}
+
+.agent-hooks-title {
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: #9aa3b2;
+}
+
+.agent-hook-row {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  color: #dce1ea;
+}
+
+.agent-hook-row[data-state="notInstalled"] {
+  opacity: 0.45;
+}
+
+.agent-hook-state {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: #9aa3b2;
+  font-size: 10.5px;
+}
+
+.agent-hook-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.25);
+}
+
+.agent-hook-row[data-state="connected"] .agent-hook-dot {
+  background: #c8f538;
+}
+
+.agent-hook-row[data-state="needsReconnect"] .agent-hook-dot {
+  background: #f5b638;
+}
+
+.agent-hook-btn {
+  padding: 3px 8px;
+}
+
+.agent-hook-error {
+  grid-column: 1 / -1;
+  font-size: 10px;
+  color: #ff8a80;
+}
+
+.agent-hook-test:disabled {
+  opacity: 0.4;
+  cursor: default;
+  pointer-events: none;
+}
+
+.agent-hook-note {
+  font-size: 10px;
+  color: #9aa3b2;
+}
+
+.agent-hook-btn.hidden,
+.agent-hook-error.hidden,
+.agent-hook-note.hidden {
+  display: none;
+}
+
 /* ==========================================================================
    Scheme A: 3-Tab Card-Based Floating Side Menu (`menu.html`)
    ========================================================================== */

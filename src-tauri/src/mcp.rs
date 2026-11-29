@@ -655,7 +655,7 @@ pub fn parse_hook_payload_with_session(
             text: override_text.or_else(|| Some("工具执行失败".to_string())),
             tool: clean_short_text(tool_name, 36),
             auto_type: Some(false),
-            sound: Some(explicit_sound.unwrap_or(true)),
+            sound: Some(explicit_sound.unwrap_or(ev_lower != "posttoolusefailure")),
             ttl_ms: Some(explicit_ttl.unwrap_or(8_500)),
             ts,
         }),
