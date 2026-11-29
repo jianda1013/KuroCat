@@ -14,7 +14,6 @@ import { catAudio, sampleTailYowlMouth } from './audio';
 import { CastHandover } from './siameseHandover';
 import { castContact, isCastSkin } from './handoverLite/cast';
 import siameseYowl from './handoverLite/yowl.json';
-import { HandoverStage, type HandoverStageHost } from './handoverStage';
 import { TREAT_FLAVORS, type TreatFlavor, type TreatPhase, type TreatStatusSnapshot } from './treatTypes';
 import {
   FurShaderSystem,
@@ -1397,7 +1396,6 @@ export class KuroCatEngine3D {
   private readonly treatNdc = new THREE.Vector2();
   private readonly treatQuat = new THREE.Quaternion();
   private readonly treatXAxis = new THREE.Vector3(1, 0, 0);
-  private readonly desktopStage?: HandoverStage;
   private readonly viewportSize = new THREE.Vector2();
   private film: {
     player: CastHandover;
@@ -1411,14 +1409,9 @@ export class KuroCatEngine3D {
     this.wakeRendering();
   };
 
-  constructor(canvas: HTMLCanvasElement, options?: { embedded?: boolean; stageHost?: HandoverStageHost }) {
+  constructor(canvas: HTMLCanvasElement, options?: { embedded?: boolean }) {
     this.canvas = canvas;
     this.embedded = Boolean(options?.embedded);
-    if (!this.embedded && options?.stageHost) {
-      this.desktopStage = new HandoverStage(options.stageHost, canvas, () => {
-        if (!this.disposed) this.resize();
-      });
-    }
     this.renderer = new THREE.WebGLRenderer({
       canvas,
       antialias: true,
@@ -2717,26 +2710,14 @@ export class KuroCatEngine3D {
     const h = Math.max(1, parent ? parent.clientHeight : this.canvas.clientHeight || 420);
     this.renderer.getSize(this.viewportSize);
     if (w !== this.viewportSize.x || h !== this.viewportSize.y) this.renderer.setSize(w, h, false);
-    const g = this.desktopStage?.geometry;
-    if (g) {
-      // Extend the original frustum beyond the desk. Its original pixels and
-      // the camera distance calculated from its aspect keep their placement.
-      this.camera.setViewOffset(g.baseWidth, g.baseHeight, -g.offsetX, -g.offsetY, w, h);
-    } else {
-      if (this.camera.view?.enabled) this.camera.clearViewOffset();
-      this.camera.aspect = w / h;
-      this.camera.updateProjectionMatrix();
-    }
+    if (this.camera.view?.enabled) this.camera.clearViewOffset();
+    this.camera.aspect = w / h;
+    this.camera.updateProjectionMatrix();
     this.lastCamKey = '';
-    if (g && !this.disposed) this.renderer.render(this.scene, this.camera);
   }
 
   public renderSnapshot(): void {
     if (!this.disposed && !this.isContextLost()) this.renderer.render(this.scene, this.camera);
-  }
-
-  public onDesktopStageCancelled(id: number): void {
-    if (this.desktopStage?.owns(id)) this.cancelHandover();
   }
 
   public start(): void {
@@ -3048,7 +3029,6 @@ export class KuroCatEngine3D {
     if (!film) return;
     this.film = null;
     film.player.dispose();
-    void this.desktopStage?.end();
     if (film.yowled && !allowYowlTail) catAudio.stopHandoverYowl();
     this.setSeatedCatVisible(true);
     // Reclaim decoded handover bitmap working set shortly after returning to the 3D seated cat
@@ -3188,7 +3168,6 @@ export class KuroCatEngine3D {
       !this.handoverInterrupted()
     ) {
       if (this.currentSkin?.id !== prevSkin.id) this.setCatSkin(prevSkin);
-      const stage = this.desktopStage;
       const pixelsPerWorldUnit = () =>
         (this.canvas.height * this.camera.projectionMatrix.elements[5]) /
         (2 * this.camera.position.distanceTo(this.camAnchor));
@@ -3197,14 +3176,7 @@ export class KuroCatEngine3D {
         prevSkin.id,
         nextSkin.id,
         pixelsPerWorldUnit,
-        stage
-          ? async (film) => {
-              const expanded = await stage.begin();
-              if (this.film?.player !== film || this.disposed) return false;
-              const g = stage.geometry;
-              return expanded && g !== null && g.width > g.baseWidth + 80 ? true : 'narrow';
-            }
-          : undefined,
+        undefined,
         () => ({ collar: this.collarId, headphones: this.headsetOn }),
       );
       if (player.state !== 'failed') {
@@ -5086,22 +5058,19 @@ export class KuroCatEngine3D {
       );
       this.camera.lookAt(this.camAnchor);
       // Extend the image on the left for the Magic Trackpad without moving the viewpoint.
-      // Preserve desktopStage's extended right-hand frustum whenever a handover stage is open.
-      if (!this.desktopStage?.geometry) {
-        if (padVisible) {
-          const aspect = this.camera.aspect;
-          const margin = 0.20 / reqHalfW;
-          this.camera.setViewOffset(
-            aspect,
-            1,
-            -aspect * margin,
-            -margin / 2,
-            aspect * (1 + margin),
-            1 + margin,
-          );
-        } else if (this.camera.view?.enabled) {
-          this.camera.clearViewOffset();
-        }
+      if (padVisible) {
+        const aspect = this.camera.aspect;
+        const margin = 0.20 / reqHalfW;
+        this.camera.setViewOffset(
+          aspect,
+          1,
+          -aspect * margin,
+          -margin / 2,
+          aspect * (1 + margin),
+          1 + margin,
+        );
+      } else if (this.camera.view?.enabled) {
+        this.camera.clearViewOffset();
       }
     }
 

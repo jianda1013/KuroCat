@@ -2,7 +2,7 @@ use crate::cats::{
     all_cats, cat_exists, cat_schema_guide, cats_path, delete_custom_cat, patch_custom_cat,
     sanitize_cat_id, upsert_custom_cat, CatSkinConfig,
 };
-use crate::config::{load_settings, save_settings, set_windows_autostart};
+use crate::config::{load_settings, save_settings, set_autostart};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::io::{BufRead, BufReader, IsTerminal, Read, Write};
@@ -2185,8 +2185,7 @@ fn execute_tool(
                 s.live_hide_pet = s.live_capture_enabled && b;
             }
             if let Some(b) = args.get("autostart").and_then(|v| v.as_bool()) {
-                // Never trigger UAC or alter elevated Task Scheduler autostart from an AI MCP call.
-                if !s.autostart_admin && set_windows_autostart(b).is_ok() {
+                if set_autostart(b).is_ok() {
                     s.autostart = b;
                 }
             }

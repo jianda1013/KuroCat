@@ -22,3 +22,4 @@ export const TAIL_KEY_PRESETS = {
     ids: ['esc', 'tab', 'caps', 'lshift', 'lctrl', 'rshift', 'enter', 'bs'] as readonly string[],
   },
 } as const;
+

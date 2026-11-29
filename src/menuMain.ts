@@ -32,7 +32,6 @@ interface AppSettings {
   expressionHotkeys?: boolean;
   pauseHotkey?: string;
   autostart: boolean;
-  autostartAdmin?: boolean;
   catBreed: string;
   laoWuHandover?: boolean;
   mcpEnabled: boolean;
@@ -82,8 +81,6 @@ interface UpdateProgressEvent {
 }
 
 interface AdminStatus {
-  supported: boolean;
-  elevated: boolean;
   macInputDiag?: boolean;
 }
 
@@ -158,7 +155,6 @@ let settings: AppSettings = {
   expressionHotkeys: true,
   pauseHotkey: 'Alt+Shift+P',
   autostart: true,
-  autostartAdmin: false,
   catBreed: 'black',
   laoWuHandover: true,
   mcpEnabled: true,
@@ -202,7 +198,7 @@ let interactCollapsed: Record<InteractSectionId, boolean> = loadInteractCollapse
 let shouldScrollActiveBreed = true;
 let settingsPatchSeq = 0;
 let padUnavailable = false;
-let adminStatus: AdminStatus = { supported: false, elevated: false, macInputDiag: false };
+let macInputDiag = false;
 let pauseHotkeyStatus: 'active' | 'conflict' | 'disabled' = 'active';
 let recordingPauseHotkey = false;
 
@@ -229,12 +225,8 @@ const emotionsSummaryPillEl = document.getElementById('emotions-summary-pill') a
 const treatFedBadgeEl = document.getElementById('treat-fed-badge') as HTMLSpanElement | null;
 const btnOpenTailPickerEl = document.getElementById('btn-open-tail-picker') as HTMLButtonElement | null;
 const langSelectEl = document.getElementById('lang-select') as HTMLSelectElement | null;
-const btnHeaderAdminEl = document.getElementById('btn-header-admin') as HTMLButtonElement | null;
-const btnRestartAdminEl = document.getElementById('btn-restart-admin') as HTMLButtonElement | null;
-const adminRestartLabelEl = document.getElementById('admin-restart-label') as HTMLSpanElement | null;
+const btnHeaderMacDiagEl = document.getElementById('btn-header-mac-diag') as HTMLButtonElement | null;
 const swAutostartEl = document.getElementById('sw-autostart') as HTMLButtonElement | null;
-const autostartAdminWrapEl = document.getElementById('autostart-admin-wrap') as HTMLDivElement | null;
-const swAutostartAdminEl = document.getElementById('sw-autostart-admin') as HTMLButtonElement | null;
 const btnMacInputDiagEl = document.getElementById('btn-mac-input-diag') as HTMLButtonElement | null;
 const macInputDiagLabelEl = document.getElementById('mac-input-diag-label') as HTMLSpanElement | null;
 const btnHeaderLockEl = document.getElementById('btn-header-lock') as HTMLButtonElement | null;
@@ -606,11 +598,7 @@ function syncUI(): void {
   setToggleSwitch('sw-top', settings.alwaysOnTop);
   setToggleSwitch('sw-yield-fullscreen', Boolean(settings.yieldOnFullscreen));
   setToggleSwitch('sw-autostart', settings.autostart);
-  setToggleSwitch('sw-autostart-admin', Boolean(settings.autostart && settings.autostartAdmin));
   renderPauseHotkeyUI();
-  if (autostartAdminWrapEl) {
-    autostartAdminWrapEl.classList.toggle('hidden', !adminStatus.supported);
-  }
   setToggleSwitch('sw-mcp', settings.mcpEnabled);
   setToggleSwitch('sw-obs', Boolean(settings.obsEnabled));
   setToggleSwitch('sw-obs-hide', Boolean(settings.obsEnabled && settings.obsHidePet));
@@ -622,29 +610,14 @@ function syncUI(): void {
     btnHeaderLockEl.setAttribute('aria-pressed', settings.clickThroughLocked ? 'true' : 'false');
   }
 
-  const adminText = t(adminStatus.elevated ? 'menu.admin_ready' : 'menu.admin_restart');
   const macDiagText = t('menu.mac_input_diag');
-  const showHeaderShield = adminStatus.supported || Boolean(adminStatus.macInputDiag);
-  if (btnHeaderAdminEl) {
-    btnHeaderAdminEl.classList.toggle('hidden', !showHeaderShield);
-    btnHeaderAdminEl.classList.toggle('is-elevated', adminStatus.supported && adminStatus.elevated);
-    btnHeaderAdminEl.disabled = adminStatus.supported && adminStatus.elevated;
-    btnHeaderAdminEl.dataset.action = adminStatus.supported ? 'restart-admin' : 'mac-input-diag';
-    const headerTip = adminStatus.supported ? adminText : macDiagText;
-    btnHeaderAdminEl.title = headerTip;
-    btnHeaderAdminEl.setAttribute('aria-label', headerTip);
-  }
-  if (btnRestartAdminEl) {
-    btnRestartAdminEl.classList.toggle('hidden', !adminStatus.supported);
-    btnRestartAdminEl.classList.toggle('is-elevated', adminStatus.elevated);
-    btnRestartAdminEl.disabled = adminStatus.elevated;
-    btnRestartAdminEl.title = adminText;
-  }
-  if (adminRestartLabelEl) {
-    adminRestartLabelEl.textContent = adminText;
+  if (btnHeaderMacDiagEl) {
+    btnHeaderMacDiagEl.classList.toggle('hidden', !macInputDiag);
+    btnHeaderMacDiagEl.title = macDiagText;
+    btnHeaderMacDiagEl.setAttribute('aria-label', macDiagText);
   }
   if (btnMacInputDiagEl) {
-    btnMacInputDiagEl.classList.toggle('hidden', !adminStatus.macInputDiag);
+    btnMacInputDiagEl.classList.toggle('hidden', !macInputDiag);
     btnMacInputDiagEl.title = macDiagText;
   }
   if (macInputDiagLabelEl) {
@@ -684,10 +657,6 @@ function syncUI(): void {
   const hooksHint = document.getElementById('hooks-copy-hint');
   if (hooksHint && !hooksHint.classList.contains('copied')) {
     hooksHint.textContent = t('menu.copy_hooks');
-  }
-  const shortcutHint = document.getElementById('shortcut-hint');
-  if (shortcutHint && !shortcutHint.classList.contains('copied')) {
-    shortcutHint.textContent = t('menu.desktop_shortcut_short');
   }
 
   if (!sliderDragging) {
@@ -855,26 +824,23 @@ async function applySettingsPatch(patch: Partial<AppSettings>): Promise<void> {
 
 let autostartBusy = false;
 
-async function applyAutostartMode(nextAutostart: boolean, nextAdmin: boolean): Promise<void> {
+async function applyAutostartMode(nextAutostart: boolean): Promise<void> {
   if (autostartBusy) return;
   autostartBusy = true;
   if (swAutostartEl) swAutostartEl.disabled = true;
-  if (swAutostartAdminEl) swAutostartAdminEl.disabled = true;
   try {
     const updated = await invoke<AppSettings>('set_autostart_mode', {
       autostart: nextAutostart,
-      autostartAdmin: nextAutostart && nextAdmin,
     });
     settings = { ...settings, ...updated };
     syncUI();
   } catch (err) {
-    // UAC cancelled or OS denied: refresh UI from honest backend state
+    // OS denied: refresh UI from honest backend state
     console.warn('Autostart mode change aborted:', err);
     syncUI();
   } finally {
     autostartBusy = false;
     if (swAutostartEl) swAutostartEl.disabled = false;
-    if (swAutostartAdminEl) swAutostartAdminEl.disabled = false;
   }
 }
 
@@ -950,29 +916,6 @@ async function copyObsUrl(): Promise<void> {
   }
 }
 
-async function createDesktopShortcut(): Promise<void> {
-  const hint = document.getElementById('shortcut-hint');
-  try {
-    await invoke<string>('create_desktop_shortcut');
-    if (hint) {
-      hint.textContent = t('menu.created_hint');
-      hint.classList.add('copied');
-      setTimeout(() => {
-        hint.textContent = t('menu.desktop_shortcut_short');
-        hint.classList.remove('copied');
-      }, 1800);
-    }
-  } catch (err) {
-    console.error('Failed to create shortcut:', err);
-    if (hint) {
-      hint.textContent = '✕';
-      setTimeout(() => {
-        hint.textContent = t('menu.desktop_shortcut_short');
-      }, 1800);
-    }
-  }
-}
-
 async function triggerManualUpdateCheck(): Promise<void> {
   if (updateBusy) return;
   if (cachedUpdateInfo?.hasUpdate) {
@@ -1020,13 +963,6 @@ async function triggerManualUpdateCheck(): Promise<void> {
 }
 
 async function bootstrap(): Promise<void> {
-  if (isMacPlatform()) {
-    const shortcutBtn = document.getElementById('btn-desktop-shortcut');
-    if (shortcutBtn) shortcutBtn.classList.add('hidden');
-    const actionRow = document.getElementById('sys-action-row');
-    if (actionRow) actionRow.classList.add('single-action');
-  }
-
   let resolveInitReady!: () => void;
   const initReadyPromise = new Promise<void>((resolve) => {
     resolveInitReady = resolve;
@@ -1218,12 +1154,7 @@ async function bootstrap(): Promise<void> {
           void applySettingsPatch({ yieldOnFullscreen: !settings.yieldOnFullscreen });
           break;
         case 'toggle-autostart':
-          void applyAutostartMode(!settings.autostart, false);
-          break;
-        case 'toggle-autostart-admin':
-          if (adminStatus.supported) {
-            void applyAutostartMode(true, !(settings.autostart && settings.autostartAdmin));
-          }
+          void applyAutostartMode(!settings.autostart);
           break;
         case 'toggle-obs': {
           const nextObs = !settings.obsEnabled;
@@ -1280,20 +1211,11 @@ async function bootstrap(): Promise<void> {
             flavor: normalizeTreatFlavor(settings.treatFlavor),
           }).catch(() => {});
           break;
-        case 'restart-admin':
-          if (adminStatus.supported && !adminStatus.elevated) {
-            closeMenu();
-            void invoke('restart_as_admin').catch(() => {});
-          }
-          break;
         case 'mac-input-diag':
-          if (adminStatus.macInputDiag) {
+          if (macInputDiag) {
             closeMenu();
             void invoke('diagnose_macos_input').catch(() => {});
           }
-          break;
-        case 'desktop-shortcut':
-          void createDesktopShortcut();
           break;
         case 'reset-pos':
           void invoke('reset_position');
@@ -1325,10 +1247,10 @@ async function bootstrap(): Promise<void> {
       invoke<string>('get_app_version'),
       invoke<UpdateInfo | null>('get_cached_update_info').catch(() => null),
       invoke<string>('get_resolved_locale').catch(() => ''),
-      invoke<AdminStatus>('get_admin_status').catch(() => ({ supported: false, elevated: false })),
+      invoke<AdminStatus>('get_admin_status').catch((): AdminStatus => ({})),
     ]);
     settings = loadedSettings;
-    adminStatus = loadedAdmin;
+    macInputDiag = Boolean(loadedAdmin.macInputDiag);
     if (Array.isArray(loadedCats) && loadedCats.length > 0) {
       catList = loadedCats;
     }
@@ -1365,7 +1287,6 @@ async function bootstrap(): Promise<void> {
       settings.soundVolume = normalizeVolume(Number(qVol));
     }
     if (params.get('collapsed') === '1') breedCollapsed = true;
-    if (params.get('admin') === '1') adminStatus = { supported: true, elevated: false };
     const qFed = params.get('fed');
     if (qFed !== null && Number.isFinite(Number(qFed))) {
       settings.treatFedCount = Math.max(0, Math.floor(Number(qFed)));
@@ -1410,15 +1331,9 @@ async function bootstrap(): Promise<void> {
   }
 
   if (inTauri) {
-    const [isWin7, hkStatus] = await Promise.all([
-      invoke<boolean>('is_win7_ulw_mode').catch(() => false),
-      invoke<string>('get_pause_hotkey_status').catch(() => 'active'),
-    ]);
+    const hkStatus = await invoke<string>('get_pause_hotkey_status').catch(() => 'active');
     if (hkStatus === 'conflict' || hkStatus === 'disabled' || hkStatus === 'active') {
       pauseHotkeyStatus = hkStatus;
-    }
-    if (isWin7) {
-      document.documentElement.classList.add('win7-ulw-mode');
     }
     syncUI();
     if (isMacPlatform()) {

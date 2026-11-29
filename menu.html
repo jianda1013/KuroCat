@@ -13,19 +13,15 @@
         <div class="menu-header-actions">
           <button
             class="header-icon-btn hidden"
-            id="btn-header-admin"
-            data-action="restart-admin"
+            id="btn-header-mac-diag"
+            data-action="mac-input-diag"
             type="button"
-            data-i18n-title="menu.admin_restart"
-            title="以管理员身份重启（捕获游戏键鼠）"
-            aria-label="Restart as Administrator"
+            data-i18n-title="menu.mac_input_diag"
+            title="输入监控诊断（修复按键无响应）"
+            aria-label="Input Monitoring diagnostics"
           >
             <svg class="icon-shield" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <path d="M12 3l7 3v5c0 4.5-3 8.2-7 10-4-1.8-7-5.5-7-10V6l7-3z"></path>
-            </svg>
-            <svg class="icon-shield-ok" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M12 3l7 3v5c0 4.5-3 8.2-7 10-4-1.8-7-5.5-7-10V6l7-3z"></path>
-              <path d="M9 12l2 2 4-4"></path>
             </svg>
           </button>
           <button
@@ -667,27 +663,6 @@
               <span class="toggle-track" aria-hidden="true"><span class="toggle-thumb"></span></span>
             </button>
 
-            <div class="sub-setting-indent hidden" id="autostart-admin-wrap">
-              <button
-                class="toggle-row sub-toggle-row"
-                data-action="toggle-autostart-admin"
-                type="button"
-                role="switch"
-                aria-checked="false"
-                id="sw-autostart-admin"
-                data-i18n-title="menu.toggle_autostart_admin_title"
-                title="仅设置时需一次 UAC 授权，之后开机免弹窗静默提权（适合长期游戏）"
-              >
-                <span class="toggle-label-wrap">
-                  <svg class="section-icon" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <path d="M12 3l7 3v5c0 4.5-3 8.2-7 10-4-1.8-7-5.5-7-10V6l7-3z"></path>
-                  </svg>
-                  <span class="toggle-label" data-i18n="menu.toggle_autostart_admin">以管理员身份自启</span>
-                </span>
-                <span class="toggle-track" aria-hidden="true"><span class="toggle-thumb"></span></span>
-              </button>
-            </div>
-
             <div class="setting-row hotkey-row">
               <span class="setting-label" data-i18n="menu.pause_hotkey_label">暂停/恢复快捷键</span>
               <div class="hotkey-controls">
@@ -739,7 +714,7 @@
               </div>
             </div>
 
-            <div class="sys-action-row" id="sys-action-row">
+            <div class="sys-action-row single-action" id="sys-action-row">
               <button class="sub-action-btn" data-action="reset-pos" type="button" data-i18n-title="menu.reset_pos" title="重置位置到右下角">
                 <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                   <path d="M3 12a9 9 0 1 0 3-6.7L3 8"></path>
@@ -747,27 +722,8 @@
                 </svg>
                 <span data-i18n="menu.reset_pos_short">重置位置</span>
               </button>
-              <button class="sub-action-btn" data-action="desktop-shortcut" id="btn-desktop-shortcut" type="button" data-i18n-title="menu.desktop_shortcut" title="创建桌面图标">
-                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                  <path d="M12 5v14M5 12h14"></path>
-                </svg>
-                <span id="shortcut-hint" data-i18n="menu.desktop_shortcut_short">桌面图标</span>
-              </button>
             </div>
 
-            <button
-              class="sub-action-btn admin-restart-btn hidden"
-              data-action="restart-admin"
-              id="btn-restart-admin"
-              type="button"
-              data-i18n-title="menu.admin_restart"
-              title="以管理员身份重启（捕获游戏键鼠）"
-            >
-              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <path d="M12 3l7 3v5c0 4.5-3 8.2-7 10-4-1.8-7-5.5-7-10V6l7-3z"></path>
-              </svg>
-              <span id="admin-restart-label" data-i18n="menu.admin_restart">以管理员身份重启（捕获游戏键鼠）</span>
-            </button>
             <button
               class="sub-action-btn admin-restart-btn hidden"
               data-action="mac-input-diag"

@@ -114,10 +114,6 @@ export function isMacPlatform(): boolean {
   return typeof navigator !== 'undefined' && /Mac/i.test(navigator.platform || navigator.userAgent);
 }
 
-export function isWindowsPlatform(): boolean {
-  return typeof navigator !== 'undefined' && /Win/i.test(navigator.platform || navigator.userAgent);
-}
-
 export function setActiveLocale(setting?: string | null, backendResolved?: string | null): ShippedLocale {
   const norm = normalizeLanguageSetting(setting);
   if (norm === 'auto') {
@@ -158,13 +154,8 @@ export function localizeBreedName(id: string, fallbackName: string, builtin?: bo
 }
 
 export function applyDomTranslations(root: Document | HTMLElement = document): void {
-  const isMac = isMacPlatform();
   const resolveKey = (rawKey: string) =>
-    rawKey === 'menu.toggle_lock'
-      ? isMac
-        ? 'menu.toggle_lock_macos'
-        : 'menu.toggle_lock_windows'
-      : rawKey;
+    rawKey === 'menu.toggle_lock' ? 'menu.toggle_lock_macos' : rawKey;
 
   root.querySelectorAll<HTMLElement>('[data-i18n]').forEach((el) => {
     const rawKey = el.dataset.i18n;

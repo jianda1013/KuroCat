@@ -476,9 +476,6 @@ pub struct AppSettings {
     #[cfg(target_os = "macos")]
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub display_id: Option<String>,
-    #[cfg(windows)]
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub windows_display_id: Option<String>,
     pub scale: f64,
     #[serde(default = "default_opacity")]
     pub opacity: f64,
@@ -502,8 +499,6 @@ pub struct AppSettings {
     pub pause_hotkey: String,
     #[serde(default = "default_autostart")]
     pub autostart: bool,
-    #[serde(default)]
-    pub autostart_admin: bool,
     #[serde(default = "default_cat_breed")]
     pub cat_breed: String,
     #[serde(default = "default_lao_wu_handover")]
@@ -567,8 +562,6 @@ impl Default for AppSettings {
             y: None,
             #[cfg(target_os = "macos")]
             display_id: None,
-            #[cfg(windows)]
-            windows_display_id: None,
             scale: 1.0,
             opacity: default_opacity(),
             always_on_top: true,
@@ -583,7 +576,6 @@ impl Default for AppSettings {
             expression_hotkeys: default_expression_hotkeys(),
             pause_hotkey: default_pause_hotkey(),
             autostart: default_autostart(),
-            autostart_admin: false,
             cat_breed: default_cat_breed(),
             lao_wu_handover: default_lao_wu_handover(),
             mcp_enabled: default_mcp_enabled(),
@@ -616,13 +608,6 @@ impl Default for AppSettings {
 }
 
 pub fn app_data_dir() -> PathBuf {
-    #[cfg(windows)]
-    {
-        let base = std::env::var("APPDATA")
-            .map(PathBuf::from)
-            .unwrap_or_else(|_| PathBuf::from("."));
-        base.join("kuro-cat-pet")
-    }
     #[cfg(target_os = "macos")]
     {
         let home = std::env::var("HOME")
@@ -631,13 +616,6 @@ pub fn app_data_dir() -> PathBuf {
         home.join("Library")
             .join("Application Support")
             .join("kuro-cat-pet")
-    }
-    #[cfg(all(not(windows), not(target_os = "macos")))]
-    {
-        let home = std::env::var("HOME")
-            .map(PathBuf::from)
-            .unwrap_or_else(|_| PathBuf::from("."));
-        home.join(".config").join("kuro-cat-pet")
     }
 }
 
@@ -692,75 +670,8 @@ pub fn try_save_settings(settings: &AppSettings) -> std::io::Result<()> {
     result
 }
 
-#[cfg(windows)]
-pub fn set_windows_autostart(enabled: bool) -> Result<(), String> {
-    use std::ffi::OsStr;
-    use std::os::windows::ffi::OsStrExt;
-    use windows_sys::Win32::System::Registry::{
-        RegCloseKey, RegDeleteValueW, RegOpenKeyExW, RegSetValueExW, HKEY, HKEY_CURRENT_USER,
-        KEY_SET_VALUE, REG_SZ,
-    };
-
-    fn to_wide(s: &str) -> Vec<u16> {
-        OsStr::new(s)
-            .encode_wide()
-            .chain(std::iter::once(0))
-            .collect()
-    }
-
-    let subkey = to_wide("Software\\Microsoft\\Windows\\CurrentVersion\\Run");
-    let value_name = to_wide("KuroCat");
-    let legacy_value_name = to_wide("KuroCatPet");
-
-    unsafe {
-        let mut hkey: HKEY = std::ptr::null_mut();
-        let status = RegOpenKeyExW(
-            HKEY_CURRENT_USER,
-            subkey.as_ptr(),
-            0,
-            KEY_SET_VALUE,
-            &mut hkey,
-        );
-        if status != 0 {
-            return Err(format!("RegOpenKeyExW failed with code {}", status));
-        }
-
-        // Clean up legacy autostart key so users upgrading from <=v4.2 never run two copies
-        let _ = RegDeleteValueW(hkey, legacy_value_name.as_ptr());
-
-        let result = if enabled {
-            let exe = std::env::current_exe()
-                .map_err(|e| e.to_string())?
-                .to_string_lossy()
-                .to_string();
-            let quoted = format!("\"{}\"", exe);
-            let data = to_wide(&quoted);
-            let byte_len = (data.len() * std::mem::size_of::<u16>()) as u32;
-            let st = RegSetValueExW(
-                hkey,
-                value_name.as_ptr(),
-                0,
-                REG_SZ,
-                data.as_ptr() as *const u8,
-                byte_len,
-            );
-            if st == 0 {
-                Ok(())
-            } else {
-                Err(format!("RegSetValueExW failed with code {}", st))
-            }
-        } else {
-            let _ = RegDeleteValueW(hkey, value_name.as_ptr());
-            Ok(())
-        };
-
-        RegCloseKey(hkey);
-        result
-    }
-}
-
 #[cfg(target_os = "macos")]
-pub fn set_windows_autostart(enabled: bool) -> Result<(), String> {
+pub fn set_autostart(enabled: bool) -> Result<(), String> {
     let home = std::env::var("HOME").map_err(|e| e.to_string())?;
     let agents_dir = PathBuf::from(home).join("Library").join("LaunchAgents");
     let plist_path = agents_dir.join("com.kurocat.pet.plist");
@@ -796,98 +707,6 @@ pub fn set_windows_autostart(enabled: bool) -> Result<(), String> {
         }
         Ok(())
     }
-}
-
-#[cfg(all(not(windows), not(target_os = "macos")))]
-pub fn set_windows_autostart(enabled: bool) -> Result<(), String> {
-    let config_root = std::env::var("XDG_CONFIG_HOME")
-        .ok()
-        .filter(|s| !s.trim().is_empty())
-        .map(PathBuf::from)
-        .unwrap_or_else(|| {
-            let home = std::env::var("HOME").unwrap_or_else(|_| ".".to_string());
-            PathBuf::from(home).join(".config")
-        });
-    let autostart_dir = config_root.join("autostart");
-    let desktop_path = autostart_dir.join("kurocat.desktop");
-
-    if enabled {
-        fs::create_dir_all(&autostart_dir).map_err(|e| e.to_string())?;
-        let exe = std::env::current_exe()
-            .map_err(|e| e.to_string())?
-            .to_string_lossy()
-            .to_string();
-        let entry = format!(
-            "[Desktop Entry]\n\
-             Type=Application\n\
-             Name=KuroCat\n\
-             Comment=Minimalist desktop cat typing & mouse companion\n\
-             Exec=\"{exe}\"\n\
-             Icon=KuroCat\n\
-             Terminal=false\n\
-             X-GNOME-Autostart-enabled=true\n",
-            exe = exe.replace('"', "\\\"")
-        );
-        fs::write(desktop_path, entry).map_err(|e| e.to_string())
-    } else {
-        if desktop_path.exists() {
-            let _ = fs::remove_file(desktop_path);
-        }
-        Ok(())
-    }
-}
-
-#[cfg(windows)]
-pub fn create_desktop_shortcut() -> Result<String, String> {
-    use std::os::windows::process::CommandExt;
-    use std::process::Command;
-
-    const CREATE_NO_WINDOW: u32 = 0x08000000;
-
-    let exe_path = std::env::current_exe().map_err(|e| e.to_string())?;
-    let exe_str = exe_path.to_string_lossy().replace('\'', "''");
-    let work_dir = exe_path
-        .parent()
-        .map(|p| p.to_string_lossy().replace('\'', "''"))
-        .unwrap_or_default();
-
-    let script = format!(
-        "$desktop = [Environment]::GetFolderPath('Desktop'); \
-         $lnk = Join-Path $desktop 'KuroCat.lnk'; \
-         $ws = New-Object -ComObject WScript.Shell; \
-         $s = $ws.CreateShortcut($lnk); \
-         $s.TargetPath = '{exe}'; \
-         $s.WorkingDirectory = '{wd}'; \
-         $s.IconLocation = '{exe},0'; \
-         $s.Description = 'KuroCat Desktop Companion'; \
-         $s.Save(); \
-         Write-Output $lnk",
-        exe = exe_str,
-        wd = work_dir,
-    );
-
-    let output = Command::new("powershell.exe")
-        .args(["-NoProfile", "-NonInteractive", "-WindowStyle", "Hidden", "-Command", &script])
-        .creation_flags(CREATE_NO_WINDOW)
-        .output()
-        .map_err(|e| format!("Failed to invoke PowerShell: {}", e))?;
-
-    if output.status.success() {
-        let path = String::from_utf8_lossy(&output.stdout).trim().to_string();
-        Ok(path)
-    } else {
-        let err = String::from_utf8_lossy(&output.stderr).trim().to_string();
-        Err(if err.is_empty() {
-            "Failed to create desktop shortcut".to_string()
-        } else {
-            err
-        })
-    }
-}
-
-#[cfg(not(windows))]
-pub fn create_desktop_shortcut() -> Result<String, String> {
-    Ok("Desktop shortcut is managed via Applications on this OS".to_string())
 }
 
 #[cfg(test)]
@@ -1111,7 +930,7 @@ mod tests {
     }
 
     #[test]
-    fn autostart_admin_defaults_false_and_round_trips() {
+    fn autostart_defaults_and_ignores_legacy_admin_flag() {
         let legacy = r#"{
             "x": null,
             "y": null,
@@ -1120,15 +939,14 @@ mod tests {
             "clickThroughLocked": false,
             "showKeyBubbles": true,
             "soundEnabled": true,
-            "autostart": true
+            "autostart": true,
+            "autostartAdmin": true
         }"#;
         let parsed: AppSettings = serde_json::from_str(legacy).expect("legacy json should parse");
         assert!(parsed.autostart);
-        assert!(!parsed.autostart_admin);
 
-        let mut s = AppSettings::default();
+        let s = AppSettings::default();
         assert!(s.autostart);
-        assert!(!s.autostart_admin);
         // Existing user settings.json with explicit autostart=false must stay false across upgrades
         let existing_off = r#"{
             "x": null,
@@ -1143,17 +961,8 @@ mod tests {
         let parsed_off: AppSettings =
             serde_json::from_str(existing_off).expect("existing off json should parse");
         assert!(!parsed_off.autostart);
-        s.autostart = true;
-        s.autostart_admin = true;
         let serialized = serde_json::to_value(&s).expect("settings should serialize");
-        assert_eq!(
-            serialized.get("autostartAdmin").and_then(|v| v.as_bool()),
-            Some(true)
-        );
-        let round_tripped: AppSettings =
-            serde_json::from_value(serialized).expect("round-trip should parse");
-        assert!(round_tripped.autostart);
-        assert!(round_tripped.autostart_admin);
+        assert!(serialized.get("autostartAdmin").is_none());
     }
 
     #[test]

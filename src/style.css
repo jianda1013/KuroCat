@@ -15,22 +15,6 @@ body {
   font-family: "Segoe UI", "Microsoft YaHei UI", system-ui, -apple-system, sans-serif;
 }
 
-/* On Windows 7/8 ULW mode, the cat renders via native 256-level UpdateLayeredWindow while
-   #context-menu and #update-toast pop in via rounded Win32 overlay regions with crisp dark surfaces. */
-html.win7-ulw-mode .context-menu {
-  background: #18191e;
-  backdrop-filter: none;
-  box-shadow: none;
-}
-
-html.win7-ulw-mode .update-toast,
-html.win7-ulw-mode .tail-picker-bar,
-html.win7-ulw-mode .treat-hud-pill {
-  background: #14161c;
-  backdrop-filter: none;
-  box-shadow: none;
-}
-
 #pet-canvas,
 #pet-canvas-3d {
   display: block;
@@ -168,11 +152,6 @@ html.win7-ulw-mode .treat-hud-pill {
   grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 4px;
   margin-top: 5px;
-}
-
-html.win7-ulw-mode #render-mode-row,
-html.win7-ulw-mode #collar-row {
-  display: none !important;
 }
 
 #pet-canvas.tail-key-hover {
@@ -884,11 +863,6 @@ body.menu-window-body {
   overflow-y: auto;
 }
 
-html.win7-ulw-mode .floating-side-menu {
-  border-radius: 0;
-  background: #18191e;
-}
-
 .menu-header-row {
   display: flex;
   align-items: center;
@@ -1234,11 +1208,6 @@ html.win7-ulw-mode .floating-side-menu {
   gap: 0;
 }
 
-html.win7-ulw-mode .floating-side-menu.scheme-a-menu {
-  border-radius: 0;
-  background: #17191f;
-}
-
 .scheme-a-menu .menu-header-row {
   padding: 1px 2px 5px 4px;
   margin-bottom: 5px;
@@ -1303,10 +1272,6 @@ html.win7-ulw-mode .floating-side-menu.scheme-a-menu {
 
 .header-icon-btn.hidden {
   display: none !important;
-}
-
-.header-icon-btn .icon-shield-ok {
-  display: none;
 }
 
 .header-icon-btn .icon-vol-muted,
@@ -1381,21 +1346,6 @@ html.win7-ulw-mode .floating-side-menu.scheme-a-menu {
 .scale-value-btn.is-muted:hover {
   background: #ff8585;
   color: #111214;
-}
-
-.header-icon-btn.is-elevated {
-  background: rgba(200, 245, 56, 0.16);
-  border-color: rgba(200, 245, 56, 0.48);
-  color: #d6fa5c;
-  cursor: default;
-}
-
-.header-icon-btn.is-elevated .icon-shield {
-  display: none;
-}
-
-.header-icon-btn.is-elevated .icon-shield-ok {
-  display: block;
 }
 
 /* 3-Tab Segmented Bar */
@@ -2213,19 +2163,6 @@ html.win7-ulw-mode .floating-side-menu.scheme-a-menu {
   margin-top: 2px;
 }
 
-.admin-restart-btn.is-elevated {
-  background: rgba(200, 245, 56, 0.12);
-  border-color: rgba(200, 245, 56, 0.36);
-  color: #d6fa5c;
-  cursor: default;
-}
-
-.admin-restart-btn.is-elevated:hover {
-  background: rgba(200, 245, 56, 0.12);
-  border-color: rgba(200, 245, 56, 0.36);
-  color: #d6fa5c;
-}
-
 .sub-action-btn .copied {
   color: #c8f538;
   font-weight: 600;
@@ -2575,9 +2512,4 @@ html.win7-ulw-mode .floating-side-menu.scheme-a-menu {
   margin-top: 6px;
   padding-top: 6px;
   border-top: 1px solid rgba(255, 255, 255, 0.08);
-}
-
-html.win7-ulw-mode .scheme-a-menu #render-mode-row,
-html.win7-ulw-mode .scheme-a-menu #collar-row {
-  display: none !important;
 }

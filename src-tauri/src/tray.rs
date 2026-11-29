@@ -30,8 +30,6 @@ struct TrayCheckHandles {
     always_on_top: CheckMenuItem<Wry>,
     yield_on_fullscreen: CheckMenuItem<Wry>,
     autostart: CheckMenuItem<Wry>,
-    #[cfg(windows)]
-    autostart_admin: CheckMenuItem<Wry>,
     obs_toggle: CheckMenuItem<Wry>,
     obs_hide_pet: CheckMenuItem<Wry>,
     live_capture_toggle: CheckMenuItem<Wry>,
@@ -80,12 +78,6 @@ fn active_handles() -> &'static Mutex<Option<TrayCheckHandles>> {
 }
 
 fn default_tray_tooltip(lang: &str) -> String {
-    #[cfg(windows)]
-    {
-        if crate::win_is_elevated() {
-            return t(lang, "tray.tooltip_admin");
-        }
-    }
     t(lang, "tray.tooltip")
 }
 
@@ -248,8 +240,6 @@ pub fn sync_checkmarks(s: &AppSettings) {
             let _ = h.always_on_top.set_checked(s.always_on_top);
             let _ = h.yield_on_fullscreen.set_checked(s.yield_on_fullscreen);
             let _ = h.autostart.set_checked(s.autostart);
-            #[cfg(windows)]
-            let _ = h.autostart_admin.set_checked(s.autostart && s.autostart_admin);
             let _ = h.obs_toggle.set_checked(s.obs_enabled);
             let _ = h.obs_hide_pet.set_checked(s.obs_enabled && s.obs_hide_pet);
             let _ = h.live_capture_toggle.set_checked(s.live_capture_enabled);
@@ -306,8 +296,6 @@ fn build_tray_menu(
 ) -> tauri::Result<(Menu<Wry>, TrayCheckHandles)> {
     let lang = initial.language.as_str();
 
-    #[cfg(windows)]
-    let display_menu = crate::windows_display::create_menu(app)?;
     #[cfg(target_os = "macos")]
     let display_menu = crate::macos_window::create_display_menu(app)?;
 
@@ -333,16 +321,6 @@ fn build_tray_menu(
         paused,
         None::<&str>,
     )?;
-    #[cfg(windows)]
-    let restart_as_admin = {
-        let elevated = crate::win_is_elevated();
-        let label = if elevated {
-            t(lang, "tray.admin_ready")
-        } else {
-            t(lang, "tray.admin_restart")
-        };
-        MenuItem::with_id(app, "restart_as_admin", label, !elevated, None::<&str>)?
-    };
 
     let click_through = CheckMenuItem::with_id(
         app,
@@ -469,15 +447,6 @@ fn build_tray_menu(
         t(lang, "tray.autostart"),
         true,
         initial.autostart,
-        None::<&str>,
-    )?;
-    #[cfg(windows)]
-    let autostart_admin = CheckMenuItem::with_id(
-        app,
-        "autostart_admin",
-        t(lang, "tray.autostart_admin"),
-        true,
-        initial.autostart && initial.autostart_admin,
         None::<&str>,
     )?;
     let mcp_toggle = CheckMenuItem::with_id(
@@ -648,9 +617,6 @@ fn build_tray_menu(
     )?;
 
     let reset_pos = MenuItem::with_id(app, "reset_pos", t(lang, "tray.reset_pos"), true, None::<&str>)?;
-    #[cfg(windows)]
-    let desktop_shortcut =
-        MenuItem::with_id(app, "desktop_shortcut", t(lang, "tray.desktop_shortcut"), true, None::<&str>)?;
     #[cfg(target_os = "macos")]
     let mac_input_menu = {
         let mac_reset_perms = MenuItem::with_id(
@@ -740,23 +706,6 @@ fn build_tray_menu(
     )?;
 
     let sys_sep = PredefinedMenuItem::separator(app)?;
-    #[cfg(windows)]
-    let system_menu = Submenu::with_items(
-        app,
-        t(lang, "tray.system_menu"),
-        true,
-        &[
-            &fps_menu,
-            &lang_menu,
-            &display_menu,
-            &sys_sep,
-            &autostart,
-            &autostart_admin,
-            &mcp_toggle,
-            &desktop_shortcut,
-            &reset_pos,
-        ],
-    )?;
     #[cfg(target_os = "macos")]
     let system_menu = Submenu::with_items(
         app,
@@ -773,46 +722,10 @@ fn build_tray_menu(
             &reset_pos,
         ],
     )?;
-    #[cfg(all(not(windows), not(target_os = "macos")))]
-    let system_menu = Submenu::with_items(
-        app,
-        t(lang, "tray.system_menu"),
-        true,
-        &[
-            &fps_menu,
-            &lang_menu,
-            &sys_sep,
-            &autostart,
-            &mcp_toggle,
-            &reset_pos,
-        ],
-    )?;
 
     let sep1 = PredefinedMenuItem::separator(app)?;
     let sep2 = PredefinedMenuItem::separator(app)?;
 
-    #[cfg(windows)]
-    let menu = Menu::with_items(
-        app,
-        &[
-            &open_menu,
-            &feed_treat,
-            &toggle_show,
-            &click_through,
-            &pause_guard,
-            &restart_as_admin,
-            &sep1,
-            &breed_menu,
-            &appearance_menu,
-            &obs_menu,
-            &system_menu,
-            &sep2,
-            &check_update,
-            &quit,
-        ],
-    )?;
-
-    #[cfg(not(windows))]
     let menu = Menu::with_items(
         app,
         &[
@@ -849,8 +762,6 @@ fn build_tray_menu(
         always_on_top,
         yield_on_fullscreen,
         autostart,
-        #[cfg(windows)]
-        autostart_admin,
         obs_toggle,
         obs_hide_pet,
         live_capture_toggle,
@@ -1093,12 +1004,6 @@ pub fn setup_tray(app: &AppHandle, initial: &AppSettings) -> tauri::Result<()> {
                 "pause_guard" => {
                     let _ = toggle_pause_guard(app);
                 }
-                #[cfg(windows)]
-                "restart_as_admin" => {
-                    if !crate::win_is_elevated() {
-                        crate::win_restart_as_admin(app.clone());
-                    }
-                }
                 "click_through" => {
                     let updated = {
                         let mut s = state.settings.lock().unwrap();
@@ -1219,29 +1124,11 @@ pub fn setup_tray(app: &AppHandle, initial: &AppSettings) -> tauri::Result<()> {
                     let _ = app.emit("kuro-settings", updated);
                 }
                 "autostart" => {
-                    let (next_auto, next_admin) = {
-                        let s = state.settings.lock().unwrap();
-                        let next = !s.autostart;
-                        (next, if next { s.autostart_admin } else { false })
-                    };
+                    let next_auto = !state.settings.lock().unwrap().autostart;
                     let handle = app.clone();
                     std::thread::spawn(move || {
-                        let _ = crate::apply_autostart_and_sync(&handle, next_auto, next_admin);
+                        let _ = crate::apply_autostart_and_sync(&handle, next_auto);
                     });
-                }
-                "autostart_admin" => {
-                    #[cfg(windows)]
-                    {
-                        let (next_auto, next_admin) = {
-                            let s = state.settings.lock().unwrap();
-                            let next_adm = !(s.autostart && s.autostart_admin);
-                            (true, next_adm)
-                        };
-                        let handle = app.clone();
-                        std::thread::spawn(move || {
-                            let _ = crate::apply_autostart_and_sync(&handle, next_auto, next_admin);
-                        });
-                    }
                 }
                 "obs_toggle" => {
                     let (enabled, port, updated) = {
@@ -1420,9 +1307,6 @@ pub fn setup_tray(app: &AppHandle, initial: &AppSettings) -> tauri::Result<()> {
                 "lang_pt-BR" => apply_language_and_save(app, "pt-BR"),
                 "lang_ru-RU" => apply_language_and_save(app, "ru-RU"),
                 "lang_de-DE" => apply_language_and_save(app, "de-DE"),
-                "desktop_shortcut" => {
-                    let _ = crate::config::create_desktop_shortcut();
-                }
                 #[cfg(target_os = "macos")]
                 "mac_reset_permissions" => {
                     crate::input_hook::macos_hook::reset_and_request_macos_permissions();
@@ -1495,8 +1379,6 @@ pub fn setup_tray(app: &AppHandle, initial: &AppSettings) -> tauri::Result<()> {
                     app.exit(0);
                 }
                 _ => {
-                    #[cfg(windows)]
-                    crate::windows_display::handle_menu(app, id);
                     #[cfg(target_os = "macos")]
                     crate::macos_window::handle_display_menu(app, id);
                 }

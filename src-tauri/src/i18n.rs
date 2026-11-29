@@ -114,19 +114,6 @@ pub fn resolve_locale_tag(raw: &str) -> &'static str {
 
 /// Detect the operating system UI language without adding any external crates.
 pub fn detect_system_locale() -> &'static str {
-    #[cfg(windows)]
-    {
-        #[link(name = "kernel32")]
-        extern "system" {
-            fn GetUserDefaultLocaleName(lp_locale_name: *mut u16, cch_locale_name: i32) -> i32;
-        }
-        let mut buf = [0u16; 85];
-        let len = unsafe { GetUserDefaultLocaleName(buf.as_mut_ptr(), buf.len() as i32) };
-        if len > 1 {
-            let tag = String::from_utf16_lossy(&buf[..(len as usize - 1)]);
-            return resolve_locale_tag(&tag);
-        }
-    }
 
     for env_key in ["LC_ALL", "LC_MESSAGES", "LANG"] {
         if let Ok(val) = std::env::var(env_key) {
@@ -194,11 +181,7 @@ pub fn tf(locale: &str, key: &str, vars: &[(&str, String)]) -> String {
 }
 
 pub fn platform_click_through_key() -> &'static str {
-    if cfg!(target_os = "macos") {
-        "tray.click_through_macos"
-    } else {
-        "tray.click_through_windows"
-    }
+    "tray.click_through_macos"
 }
 
 #[cfg(test)]

@@ -119,77 +119,10 @@ def render_squircle_icon(
     return result
 
 
-def encode_ico_dib_bmp(img: Image.Image) -> bytes:
-    """Encode an RGBA PIL image as a 32-bit ICO DIB (BITMAPINFOHEADER + BGRA bottom-up + AND mask)."""
-    rgba = img.convert("RGBA")
-    w, h = rgba.size
-    pixels = rgba.load()
-
-    # BITMAPINFOHEADER (40 bytes); biHeight = h * 2 (XOR + AND masks)
-    header = struct.pack(
-        "<IiiHHIIiiII",
-        40,
-        w,
-        h * 2,
-        1,
-        32,
-        0,
-        w * h * 4,
-        0,
-        0,
-        0,
-        0,
-    )
-
-    xor_rows = bytearray()
-    for y in range(h - 1, -1, -1):
-        for x in range(w):
-            r, g, b, a = pixels[x, y]
-            xor_rows.extend((b, g, r, a))
-
-    # 1-bit AND mask, rows padded to 32-bit boundary
-    and_row_bytes = ((w + 31) // 32) * 4
-    and_mask = bytearray(and_row_bytes * h)
-    for y in range(h - 1, -1, -1):
-        row_idx = (h - 1 - y) * and_row_bytes
-        for x in range(w):
-            a = pixels[x, y][3]
-            if a < 16:
-                and_mask[row_idx + (x // 8)] |= 0x80 >> (x % 8)
-
-    return header + bytes(xor_rows) + bytes(and_mask)
-
-
 def encode_png_bytes(img: Image.Image) -> bytes:
     buf = BytesIO()
     img.save(buf, format="PNG", optimize=True)
     return buf.getvalue()
-
-
-def build_ico(master_win: Image.Image, sizes: list[int], out_path: str) -> None:
-    entries = []
-    for sz in sizes:
-        resized = master_win.resize((sz, sz), Image.Resampling.LANCZOS)
-        if sz >= 256:
-            data = encode_png_bytes(resized)
-        else:
-            data = encode_ico_dib_bmp(resized)
-        entries.append((sz, data))
-
-    header = struct.pack("<HHH", 0, 1, len(entries))
-    dir_entries = bytearray()
-    offset = 6 + 16 * len(entries)
-    blobs = bytearray()
-    for sz, data in entries:
-        b_dim = 0 if sz >= 256 else sz
-        dir_entries.extend(
-            struct.pack("<BBBBHHII", b_dim, b_dim, 0, 0, 1, 32, len(data), offset)
-        )
-        offset += len(data)
-        blobs.extend(data)
-
-    with open(out_path, "wb") as f:
-        f.write(header + bytes(dir_entries) + bytes(blobs))
 
 
 def build_icns(master_mac: Image.Image, out_path: str) -> None:
@@ -224,72 +157,6 @@ def load_font(size: int, bold: bool = False):
         if os.path.exists(p):
             return ImageFont.truetype(p, size)
     return ImageFont.load_default()
-
-
-def build_nsis_sidebar(win_icon: Image.Image, out_path: str) -> None:
-    """164x314 24-bit uncompressed BMP for NSIS Welcome/Finish pages."""
-    w, h = 164, 314
-    img = Image.new("RGBA", (w, h), (255, 252, 245, 255))
-    draw = ImageDraw.Draw(img)
-
-    # Smooth warm cream vertical gradient
-    for y in range(h):
-        t = y / (h - 1)
-        r = int(round(255 - 12 * t))
-        g = int(round(252 - 17 * t))
-        b = int(round(245 - 23 * t))
-        draw.line([(0, y), (w, y)], fill=(r, g, b, 255))
-
-    # Subtle vertical right edge divider
-    draw.line([(w - 1, 0), (w - 1, h)], fill=(230, 220, 206, 255))
-
-    # Brand icon centered in upper portion
-    icon_sz = 110
-    icon_small = win_icon.resize((icon_sz, icon_sz), Image.Resampling.LANCZOS)
-    img.alpha_composite(icon_small, ((w - icon_sz) // 2, 54))
-
-    # Clean brand wordmark
-    font_title = load_font(22, bold=True)
-    font_sub = load_font(11, bold=False)
-
-    title = "KuroCat"
-    tb = draw.textbbox((0, 0), title, font=font_title)
-    tw = tb[2] - tb[0]
-    draw.text(((w - tw) // 2, 180), title, fill=(24, 25, 32, 255), font=font_title)
-
-    sub = "Desktop Companion"
-    sb = draw.textbbox((0, 0), sub, font=font_sub)
-    sw = sb[2] - sb[0]
-    draw.text(((w - sw) // 2, 210), sub, fill=(116, 108, 98, 255), font=font_sub)
-
-    # Signature coral-orange & chartreuse minimalist pill bars near bottom
-    draw.rounded_rectangle([54, 244, 94, 250], radius=3, fill=(255, 107, 53, 255))
-    draw.rounded_rectangle([99, 244, 110, 250], radius=3, fill=(184, 228, 36, 255))
-
-    # Save strictly as 24-bit RGB BMP (NSIS requirement)
-    img.convert("RGB").save(out_path, format="BMP")
-
-
-def build_nsis_header(win_icon: Image.Image, out_path: str) -> None:
-    """150x57 24-bit uncompressed BMP for NSIS installer header."""
-    w, h = 150, 57
-    img = Image.new("RGBA", (w, h), (255, 255, 255, 255))
-    draw = ImageDraw.Draw(img)
-
-    # Place crisp icon on the right side of header
-    icon_sz = 44
-    icon_small = win_icon.resize((icon_sz, icon_sz), Image.Resampling.LANCZOS)
-    img.alpha_composite(icon_small, (w - icon_sz - 10, (h - icon_sz) // 2))
-
-    # Subtle brand accent beside icon
-    font_brand = load_font(16, bold=True)
-    text = "KuroCat"
-    tb = draw.textbbox((0, 0), text, font=font_brand)
-    tw = tb[2] - tb[0]
-    th = tb[3] - tb[1]
-    draw.text((w - icon_sz - 18 - tw, (h - th) // 2 - 3), text, fill=(26, 27, 34, 255), font=font_brand)
-
-    img.convert("RGB").save(out_path, format="BMP")
 
 
 def build_preview_sheet(win_icon: Image.Image, mac_icon: Image.Image, tray_icon: Image.Image, out_path: str) -> None:
@@ -397,15 +264,8 @@ def main() -> None:
     win_master.resize((512, 512), Image.Resampling.LANCZOS).save(os.path.join(ICON_DIR, "icon.png"))
     tray_master.resize((64, 64), Image.Resampling.LANCZOS).save(os.path.join(ICON_DIR, "tray-icon.png"))
 
-    # Write 7-resolution Windows .ico (16, 24, 32, 48, 64, 128, 256)
-    build_ico(win_master, [16, 24, 32, 48, 64, 128, 256], os.path.join(ICON_DIR, "icon.ico"))
-
     # Write 7-resolution macOS .icns (16..1024)
     build_icns(mac_master, os.path.join(ICON_DIR, "icon.icns"))
-
-    # Write custom 24-bit BMP NSIS installer artwork
-    build_nsis_sidebar(win_master, os.path.join(ICON_DIR, "nsis-sidebar.bmp"))
-    build_nsis_header(win_master, os.path.join(ICON_DIR, "nsis-header.bmp"))
 
     # Write visual inspection sheet
     build_preview_sheet(win_master, mac_master, tray_master, PREVIEW_OUT)
@@ -418,10 +278,7 @@ def main() -> None:
         "256x256.png",
         "icon.png",
         "tray-icon.png",
-        "icon.ico",
         "icon.icns",
-        "nsis-sidebar.bmp",
-        "nsis-header.bmp",
     ]:
         p = os.path.join(ICON_DIR, fname)
         print(f"  {fname}: {os.path.getsize(p):,} bytes")

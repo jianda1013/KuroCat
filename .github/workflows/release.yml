@@ -1,4 +1,4 @@
-name: Build Cross-Platform Release
+name: Build macOS Release
 
 on:
   push:
@@ -6,14 +6,6 @@ on:
       - 'v*'
   workflow_dispatch:
     inputs:
-      linux_only:
-        description: 'Only build Linux (x86_64 + ARM64) packages'
-        type: boolean
-        default: false
-      macos_only:
-        description: 'Only build macOS Universal (10.15+) packages'
-        type: boolean
-        default: false
       release_tag:
         description: 'Optional tag label for artifact naming (e.g. v4.7.0)'
         type: string
@@ -23,60 +15,7 @@ permissions:
   contents: write
 
 jobs:
-  build-windows:
-    if: ${{ !(github.event_name == 'workflow_dispatch' && (inputs.linux_only || inputs.macos_only)) }}
-    runs-on: windows-latest
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
-
-      - name: Setup Rust stable
-        uses: dtolnay/rust-toolchain@stable
-
-      - name: Rust cache
-        uses: swatinem/rust-cache@v2
-        with:
-          workspaces: './src-tauri -> target'
-
-      - name: Install dependencies
-        run: npm ci
-
-      - name: Build Tauri app (Windows x64 - 65% Classic Installer)
-        run: npm run tauri -- build --bundles nsis
-
-      - name: Rename Windows installer asset
-        shell: pwsh
-        run: |
-          $tag = if ($env:GITHUB_REF_NAME -match '^v') { $env:GITHUB_REF_NAME } else { 'latest' }
-          $ver = $tag.TrimStart('v')
-          $nsis = Get-ChildItem "src-tauri/target/release/bundle/nsis/*-setup.exe" | Select-Object -First 1
-          if ($nsis) {
-            Copy-Item $nsis.FullName "KuroCat-$ver-x64-setup.exe"
-          }
-
-      - name: Upload Windows artifacts
-        uses: actions/upload-artifact@v4
-        with:
-          name: kurocat-windows-x64
-          path: |
-            KuroCat-*-x64-setup.exe
-
-      - name: Publish Windows assets to GitHub Release
-        if: startsWith(github.ref, 'refs/tags/v')
-        uses: softprops/action-gh-release@v2
-        with:
-          draft: true
-          files: |
-            KuroCat-*-x64-setup.exe
-
   build-macos:
-    if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.linux_only) }}
     runs-on: macos-latest
     steps:
       - name: Checkout repository
@@ -156,117 +95,3 @@ jobs:
           files: |
             KuroCat-*-macos-universal.dmg
             KuroCat-*-macos-universal.app.tar.gz
-
-  build-linux:
-    if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.macos_only) }}
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - runner: ubuntu-22.04
-            arch: amd64
-          - runner: ubuntu-22.04-arm
-            arch: arm64
-    runs-on: ${{ matrix.runner }}
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
-      - name: Install Linux Tauri dependencies
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y \
-            libwebkit2gtk-4.1-dev \
-            build-essential \
-            curl \
-            wget \
-            file \
-            libxdo-dev \
-            libssl-dev \
-            libayatana-appindicator3-dev \
-            librsvg2-dev \
-            patchelf \
-            xvfb
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
-
-      - name: Setup Rust stable
-        uses: dtolnay/rust-toolchain@stable
-
-      - name: Rust cache
-        uses: swatinem/rust-cache@v2
-        with:
-          workspaces: './src-tauri -> target'
-
-      - name: Install dependencies
-        run: npm ci
-
-      - name: Run Linux Rust unit tests
-        run: cargo test --manifest-path src-tauri/Cargo.toml
-
-      - name: Build Tauri Linux .deb (KylinOS / Ubuntu / Debian / UOS)
-        run: npm run tauri -- build --bundles deb
-
-      - name: Build Tauri Linux .AppImage (best-effort)
-        env:
-          APPIMAGE_EXTRACT_AND_RUN: '1'
-          NO_STRIP: 'true'
-        run: |
-          npm run tauri -- build --bundles appimage || echo "AppImage bundle skipped on ${{ matrix.arch }}"
-
-      - name: Smoke-test Linux binary and inspect ELF / .deb metadata
-        run: |
-          BIN="src-tauri/target/release/KuroCat"
-          test -x "$BIN"
-          echo "=== Dynamic libraries ==="
-          ldd "$BIN"
-          echo "=== Max GLIBC symbols required ==="
-          objdump -T "$BIN" | grep -oE 'GLIBC_[0-9.]+' | sort -Vu | tail -n 10
-          echo "=== MCP stdio live smoke test ==="
-          RESP=$(printf '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2024-11-05","capabilities":{},"clientInfo":{"name":"ci","version":"1"}}}\n' | "$BIN" --mcp)
-          echo "$RESP"
-          echo "$RESP" | grep -q '"name":"kurocat"'
-          echo "=== DEB metadata ==="
-          DEB=$(ls src-tauri/target/release/bundle/deb/*.deb | head -n 1)
-          dpkg-deb -I "$DEB"
-
-      - name: Rename Linux packages
-        shell: bash
-        run: |
-          TAG="${{ inputs.release_tag }}"
-          if [[ -z "$TAG" ]]; then
-            if [[ "${GITHUB_REF_NAME}" =~ ^v ]]; then
-              TAG="${GITHUB_REF_NAME}"
-            else
-              TAG="v$(node -p "require('./package.json').version")"
-            fi
-          fi
-          ARCH="${{ matrix.arch }}"
-          DEB=$(ls src-tauri/target/release/bundle/deb/*.deb | head -n 1)
-          cp "$DEB" "KuroCat-${TAG}-linux-${ARCH}.deb"
-          APPIMG=$(ls src-tauri/target/release/bundle/appimage/*.AppImage 2>/dev/null | head -n 1 || true)
-          if [[ -n "$APPIMG" && -f "$APPIMG" ]]; then
-            cp "$APPIMG" "KuroCat-${TAG}-linux-${ARCH}.AppImage"
-          fi
-          ls -lh KuroCat-${TAG}-linux-${ARCH}.*
-
-      - name: Upload Linux artifacts
-        uses: actions/upload-artifact@v4
-        with:
-          name: kurocat-linux-${{ matrix.arch }}
-          path: |
-            KuroCat-*-linux-${{ matrix.arch }}.deb
-            KuroCat-*-linux-${{ matrix.arch }}.AppImage
-
-      - name: Publish Linux assets to GitHub Release
-        if: startsWith(github.ref, 'refs/tags/v')
-        uses: softprops/action-gh-release@v2
-        with:
-          draft: true
-          files: |
-            KuroCat-*-linux-${{ matrix.arch }}.deb
-            KuroCat-*-linux-${{ matrix.arch }}.AppImage
