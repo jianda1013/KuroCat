@@ -95,8 +95,11 @@ export function ruffColor(s: RuffSkin): string {
   }
 }
 
-/** Colour of the head fringe and cheek fluff: the mask on bicolor/siamese, the coat otherwise. */
+/**
+ * Colour of the head fringe and cheek fluff: the mask on bicolor (its mask covers the sides of the
+ * head), the coat otherwise. Siamese masks are a face oval, so their head edge is the cream coat.
+ */
 export function headFurColor(s: HeadSkin): string {
-  if (s.pattern === 'bicolor' || s.pattern === 'siamese') return s.maskColor || s.furColor;
+  if (s.pattern === 'bicolor') return s.maskColor || s.furColor;
   return s.furColor;
 }

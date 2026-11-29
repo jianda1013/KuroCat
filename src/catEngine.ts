@@ -21,6 +21,7 @@ import {
 } from './trackpad';
 import { catAudio, sampleTailYowlMouth } from './audio';
 import { resolveCustomSkin, type CatSkinConfig, type ResolvedSkin } from './catSkins';
+import { furFringe, headFurColor, ruffColor, type P2 } from './longHair2d';
 import { DaFeiYuRenderer, type DaFeiYuLayout } from './dafeiyuRenderer';
 import { GAMEPAD_BTN, type GamepadInputState } from './gamepadTypes';
 import type { PetInteractionEvent, PetTapZone } from './petInteraction';
@@ -8307,6 +8308,137 @@ export class KuroCatEngine {
     }
   }
 
+  /** Traces a soft tuft outline: quadratic curves through each tip (no sharp zig-zag). */
+  private traceFringe(ctx: CanvasRenderingContext2D, pts: readonly P2[], moveFirst: boolean): void {
+    if (pts.length === 0) return;
+    if (moveFirst) ctx.moveTo(pts[0].x, pts[0].y);
+    else ctx.lineTo(pts[0].x, pts[0].y);
+    for (let i = 1; i + 1 < pts.length; i += 2) {
+      ctx.quadraticCurveTo(pts[i].x, pts[i].y, pts[i + 1].x, pts[i + 1].y);
+    }
+  }
+
+  /**
+   * Fills a fringe strip along `run` (tips on `side`) and strokes its outer edge. The strip reaches
+   * `inset` units back inside the body so it covers the smooth outline it replaces.
+   */
+  private drawFurRun(
+    ctx: CanvasRenderingContext2D,
+    run: readonly P2[],
+    side: 1 | -1,
+    opts: { length: number; spacing: number; seed: number; inset: number },
+    fill: string,
+    outline: string | null,
+  ): void {
+    const fringe = furFringe(run, { length: opts.length, spacing: opts.spacing, side, seed: opts.seed });
+    if (fringe.length < 3) return;
+    const back: P2[] = [];
+    for (let i = run.length - 1; i >= 0; i--) {
+      const a = run[Math.max(0, i - 1)];
+      const b = run[Math.min(run.length - 1, i + 1)];
+      const len = Math.hypot(b.x - a.x, b.y - a.y) || 1;
+      const nx = ((b.y - a.y) / len) * side;
+      const ny = (-(b.x - a.x) / len) * side;
+      back.push({ x: run[i].x - nx * opts.inset, y: run[i].y - ny * opts.inset });
+    }
+    ctx.beginPath();
+    this.traceFringe(ctx, fringe, true);
+    for (const p of back) ctx.lineTo(p.x, p.y);
+    ctx.closePath();
+    ctx.fillStyle = fill;
+    ctx.fill();
+    if (outline) {
+      ctx.beginPath();
+      this.traceFringe(ctx, fringe, true);
+      ctx.strokeStyle = outline;
+      ctx.lineWidth = 1.6;
+      ctx.lineJoin = 'round';
+      ctx.lineCap = 'round';
+      ctx.stroke();
+    }
+  }
+
+  /** Longhair side fringe (head run in head colour, body run in coat colour) and chest ruff. */
+  private drawLonghairBodyFur(
+    ctx: CanvasRenderingContext2D,
+    s: ResolvedSkin,
+    leftPts: readonly Vec2[],
+    rightPts: readonly Vec2[],
+    breath: number,
+    purrShift: number,
+  ): void {
+    const headN = BODY_SLICES.filter((sl) => sl.t <= 0.38).length; // head/neck points (already tilted)
+    const lastBody = leftPts.length - 1; // stop above the hind paws
+    const headFill = headFurColor(s);
+    ctx.save();
+    ctx.shadowBlur = 0; /* perf: no per-frame blur */
+    ctx.shadowOffsetY = 0;
+    // Left side walks head→base going down: visual-left of "down" is +x (inward), so tips use side -1.
+    const runs: Array<[readonly Vec2[], 1 | -1, string, number]> = [
+      [leftPts.slice(0, headN), -1, headFill, 11],
+      [leftPts.slice(headN - 1, lastBody), -1, s.furColor, 23],
+      [rightPts.slice(0, headN), 1, headFill, 37],
+      [rightPts.slice(headN - 1, lastBody), 1, s.furColor, 41],
+    ];
+    for (const [run, side, fill, seed] of runs) {
+      this.drawFurRun(ctx, run, side, { length: 9, spacing: 15, seed, inset: 3 }, fill, s.outlineColor);
+    }
+
+    // Chest ruff: a tufted half-fan hanging from the neck, wider than the neck.
+    const neck = this.spinePoint(0.38, breath);
+    const cx = neck.x + purrShift;
+    const neckHW = Math.abs(rightPts[headN - 1].x - leftPts[headN - 1].x) / 2;
+    const rx = neckHW * 1.22;
+    const ry = neckHW * 0.95;
+    const arc: P2[] = [];
+    for (let i = 0; i <= 16; i++) {
+      const a = Math.PI * (0.94 - 0.88 * (i / 16)); // left → bottom → right
+      arc.push({ x: cx + rx * Math.cos(a), y: neck.y + ry * Math.sin(a) });
+    }
+    // Walking left→right along the bottom, visual-left is up; tips hang down/out → side -1.
+    const fringe = furFringe(arc, { length: 12, spacing: 12, side: -1, seed: 59 });
+    ctx.beginPath();
+    this.traceFringe(ctx, fringe, true);
+    ctx.quadraticCurveTo(cx, neck.y - ry * 0.25, fringe[0].x, fringe[0].y);
+    ctx.closePath();
+    ctx.fillStyle = ruffColor(s);
+    ctx.fill();
+    if (s.outlineColor) {
+      ctx.beginPath();
+      this.traceFringe(ctx, fringe, true);
+      ctx.strokeStyle = s.outlineColor;
+      ctx.lineWidth = 1.6;
+      ctx.lineJoin = 'round';
+      ctx.lineCap = 'round';
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  /** Longhair cheek fluff, drawn in head-space (origin at head centre, already tilted). */
+  private drawLonghairCheeks(
+    ctx: CanvasRenderingContext2D,
+    s: ResolvedSkin,
+    breath: number,
+    hcy: number,
+    hwScale: number,
+    jawSq: number,
+    isFox: boolean,
+  ): void {
+    const cheekY = this.spinePoint(0.30, breath).y - hcy;
+    const cheekX = 60 * hwScale * (1 + jawSq * 0.11) * (isFox ? 0.88 : 1.0) - 3;
+    const fill = headFurColor(s);
+    for (const sx of [-1, 1] as const) {
+      const arc: P2[] = [];
+      for (let i = 0; i <= 8; i++) {
+        const a = -0.9 + 1.8 * (i / 8); // top → bottom on the outer side
+        arc.push({ x: sx * (cheekX + 6 * Math.cos(a)), y: cheekY + 14 * Math.sin(a) });
+      }
+      // Walking downward: visual-left is +x; right cheek tips point +x → side 1, left cheek → -1.
+      this.drawFurRun(ctx, arc, sx === 1 ? 1 : -1, { length: 12, spacing: 9, seed: sx === 1 ? 71 : 73, inset: 8 }, fill, s.outlineColor);
+    }
+  }
+
   private drawCustomCatBody(
     ctx: CanvasRenderingContext2D,
     s: ResolvedSkin,
@@ -8678,10 +8810,18 @@ export class KuroCatEngine {
       ctx.restore();
     }
 
+    // 3b) Longhair: fuzzy side fringe (covers the smooth side outline) + chest ruff
+    if (s.longHair) {
+      this.drawLonghairBodyFur(ctx, s, leftPts, rightPts, breath, purrShift);
+    }
+
     // 4) Ears, face features & eyes in head-space
     ctx.save();
     ctx.translate(hcx, hcy);
     ctx.rotate(this.headTilt);
+    if (s.longHair) {
+      this.drawLonghairCheeks(ctx, s, breath, hcy, hwScale, jawSq, isFox);
+    }
 
     const nowEar = performance.now();
     const earAct = this.idleAct;

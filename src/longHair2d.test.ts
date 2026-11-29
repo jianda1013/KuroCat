@@ -72,8 +72,8 @@ describe('headFurColor', () => {
   it('bicolor uses the mask', () => {
     expect(headFurColor({ pattern: 'bicolor', furColor: '#faf8f2', maskColor: '#6b4a3a' })).toBe('#6b4a3a');
   });
-  it('siamese without a mask falls back to fur', () => {
-    expect(headFurColor({ pattern: 'siamese', furColor: '#f3e9d6', maskColor: null })).toBe('#f3e9d6');
+  it('siamese uses its cream body (its mask is a face oval that does not reach the head edge)', () => {
+    expect(headFurColor({ pattern: 'siamese', furColor: '#f3e9d6', maskColor: '#4a382c' })).toBe('#f3e9d6');
   });
   it('tuxedo uses fur', () => {
     expect(headFurColor({ pattern: 'tuxedo', furColor: '#151518', maskColor: null })).toBe('#151518');
