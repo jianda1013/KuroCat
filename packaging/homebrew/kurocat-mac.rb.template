@@ -15,8 +15,6 @@ cask "kurocat-mac" do
     strategy :github_latest
   end
 
-  depends_on macos: ">= :catalina"
-
   app "KuroCat Mac.app"
 
   # The app is not notarized by Apple; clear the quarantine flag so it opens normally.
