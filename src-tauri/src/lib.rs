@@ -662,6 +662,25 @@ fn get_cats() -> Vec<CatSkinConfig> {
 }
 
 #[tauri::command]
+fn get_builtin_cat_ids() -> Vec<String> {
+    cats::builtin_cat_ids()
+}
+
+#[tauri::command]
+fn save_studio_cat(app: AppHandle, cat: CatSkinConfig, is_new: bool) -> Result<CatSkinConfig, String> {
+    let saved = cats::save_cat_and_maybe_activate(cat, true, is_new)?;
+    reload_and_emit_all(&app);
+    Ok(saved)
+}
+
+#[tauri::command]
+fn delete_studio_cat(app: AppHandle, id: String) -> Result<bool, String> {
+    let removed = cats::delete_cat_with_fallback(&id)?;
+    reload_and_emit_all(&app);
+    Ok(removed)
+}
+
+#[tauri::command]
 fn get_game_active() -> bool {
     game_detect::is_game_active()
 }
@@ -1345,6 +1364,35 @@ async fn open_context_menu(app: AppHandle) -> Result<(), String> {
     let _ = menu_win.show();
     let _ = menu_win.set_focus();
     let _ = app.emit("kuro-menu-opened", ());
+    Ok(())
+}
+
+/// Opens (or focuses) the Cat Studio window. `cat_id` = cat to edit; `None` = create a new cat.
+/// Async for the same reason as `open_context_menu`: building a window inside a sync command deadlocks.
+#[tauri::command]
+async fn open_cat_studio(app: AppHandle, cat_id: Option<String>) -> Result<(), String> {
+    close_context_menu(app.clone());
+    let cat_id = cat_id.map(|id| sanitize_cat_id(&id));
+    if let Some(existing) = app.get_webview_window("studio") {
+        let _ = app.emit_to("studio", "kuro-studio-load", cat_id);
+        let _ = existing.show();
+        let _ = existing.set_focus();
+        return Ok(());
+    }
+    let url = match &cat_id {
+        Some(id) => format!("studio.html?cat={id}"),
+        None => "studio.html".to_string(),
+    };
+    let win = tauri::WebviewWindowBuilder::new(&app, "studio", tauri::WebviewUrl::App(url.into()))
+        .title("Cat Studio")
+        .inner_size(720.0, 520.0)
+        .resizable(false)
+        .decorations(true)
+        .transparent(false)
+        .center()
+        .build()
+        .map_err(|e| e.to_string())?;
+    let _ = win.set_focus();
     Ok(())
 }
 
@@ -3107,6 +3155,10 @@ pub fn run() {
             get_resolved_locale,
             trim_idle_memory,
             get_cats,
+            save_studio_cat,
+            delete_studio_cat,
+            get_builtin_cat_ids,
+            open_cat_studio,
             get_game_active,
             get_tablet_active,
             get_gamepad_active,

@@ -2537,3 +2537,24 @@ body.menu-window-body {
   padding-top: 6px;
   border-top: 1px solid rgba(255, 255, 255, 0.08);
 }
+
+.breed-edit-btn {
+  flex-shrink: 0;
+  font-size: 11px;
+  line-height: 1;
+  padding: 2px 3px;
+  border-radius: 4px;
+  opacity: 0.55;
+  cursor: pointer;
+}
+
+.breed-edit-btn:hover {
+  opacity: 1;
+  background: rgba(255, 255, 255, 0.14);
+}
+
+.breed-chips .breed-pill.breed-pill-create {
+  justify-content: center;
+  border-style: dashed;
+  color: #c8f538;
+}

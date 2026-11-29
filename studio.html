@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Cat Studio</title>
+    <style>
+      * { box-sizing: border-box; margin: 0; padding: 0; }
+      :root {
+        color-scheme: light dark;
+        --bg: #f6f4ef; --panel: #ffffff; --ink: #24211e; --muted: #7a726a;
+        --line: #e4dfd6; --accent: #2f2b28; --chip: #efebe4; --danger: #c2413b;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #1b1a1d; --panel: #242327; --ink: #f1eee9; --muted: #a39d95;
+          --line: #35333a; --accent: #f1eee9; --chip: #2e2d33; --danger: #ef6b64;
+        }
+      }
+      html, body { height: 100%; }
+      body {
+        font: 13px/1.4 -apple-system, BlinkMacSystemFont, 'Helvetica Neue', sans-serif;
+        background: var(--bg); color: var(--ink);
+        display: flex; gap: 20px; padding: 20px; user-select: none; -webkit-user-select: none;
+      }
+      .preview {
+        flex: 0 0 300px; background: var(--panel); border: 1px solid var(--line);
+        border-radius: 14px; overflow: hidden;
+      }
+      #studio-preview { display: block; width: 300px; height: 478px; }
+      .side { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+      h1 { font-size: 18px; font-weight: 650; margin-bottom: 14px; }
+      .row { display: grid; grid-template-columns: 72px 1fr; align-items: center; gap: 10px; margin-bottom: 14px; }
+      .row > label, .row > .label { color: var(--muted); font-weight: 550; }
+      input[type='text'] {
+        width: 100%; padding: 7px 10px; border-radius: 8px; border: 1px solid var(--line);
+        background: var(--panel); color: var(--ink); font: inherit;
+      }
+      .color-wrap { display: flex; align-items: center; gap: 10px; }
+      input[type='color'] {
+        width: 44px; height: 30px; border: 1px solid var(--line); border-radius: 8px;
+        background: var(--panel); padding: 2px; cursor: pointer;
+      }
+      #studio-color-hex { color: var(--muted); font-family: ui-monospace, Menlo, monospace; }
+      .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+      .chip {
+        border: 1px solid transparent; background: var(--chip); color: var(--ink);
+        padding: 5px 11px; border-radius: 999px; font: inherit; cursor: pointer;
+      }
+      .chip[aria-pressed='true'] { background: var(--accent); color: var(--bg); }
+      .toggle { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; }
+      .toggle input { width: 16px; height: 16px; accent-color: var(--accent); }
+      .toggle.disabled { opacity: 0.5; cursor: default; }
+      .hint { color: var(--muted); font-size: 11px; }
+      .slider { display: flex; align-items: center; gap: 8px; }
+      .slider input { flex: 1; accent-color: var(--accent); }
+      .slider span { color: var(--muted); font-size: 12px; }
+      .actions { margin-top: auto; display: flex; gap: 8px; align-items: center; }
+      .actions .spacer { flex: 1; }
+      .btn {
+        padding: 7px 16px; border-radius: 8px; border: 1px solid var(--line);
+        background: var(--panel); color: var(--ink); font: inherit; cursor: pointer;
+      }
+      .btn.primary { background: var(--accent); color: var(--bg); border-color: var(--accent); font-weight: 600; }
+      .btn.danger { color: var(--danger); }
+      .btn:disabled { opacity: 0.5; cursor: default; }
+      .error { color: var(--danger); font-size: 12px; min-height: 16px; margin-bottom: 6px; }
+      .hidden { display: none !important; }
+    </style>
+  </head>
+  <body>
+    <div class="preview"><canvas id="studio-preview" aria-label="Cat preview"></canvas></div>
+    <div class="side">
+      <h1 id="studio-heading" data-i18n="studio.title">Cat Studio</h1>
+      <div id="studio-form">
+        <div class="row">
+          <label for="studio-name" data-i18n="studio.name">Name</label>
+          <input type="text" id="studio-name" maxlength="40" />
+        </div>
+        <div class="row">
+          <label for="studio-color" data-i18n="studio.colour">Colour</label>
+          <div class="color-wrap">
+            <input type="color" id="studio-color" />
+            <span id="studio-color-hex"></span>
+          </div>
+        </div>
+        <div class="row">
+          <span class="label" data-i18n="studio.pattern">Pattern</span>
+          <div class="chips" id="studio-patterns"></div>
+        </div>
+        <div class="row">
+          <span class="label" data-i18n="studio.socks">Socks</span>
+          <div>
+            <label class="toggle" id="studio-socks-wrap">
+              <input type="checkbox" id="studio-socks" />
+              <span data-i18n="studio.socks_label">White socks</span>
+            </label>
+            <div class="hint hidden" id="studio-socks-hint" data-i18n="studio.socks_fixed">Always white for this pattern</div>
+          </div>
+        </div>
+        <div class="row">
+          <label for="studio-body" data-i18n="studio.body">Body</label>
+          <div class="slider">
+            <span data-i18n="studio.body_slim">Slim</span>
+            <input type="range" id="studio-body" min="0" max="100" step="1" />
+            <span data-i18n="studio.body_chubby">Chubby</span>
+          </div>
+        </div>
+        <div class="row">
+          <span class="label" data-i18n="studio.fur">Fur</span>
+          <div class="chips" id="studio-furs"></div>
+        </div>
+      </div>
+      <div class="error" id="studio-error" role="alert"></div>
+      <div class="actions">
+        <button type="button" class="btn danger hidden" id="studio-delete"></button>
+        <span class="spacer"></span>
+        <button type="button" class="btn" id="studio-cancel" data-i18n="studio.cancel">Cancel</button>
+        <button type="button" class="btn primary" id="studio-save" data-i18n="studio.save">Save</button>
+      </div>
+    </div>
+    <script type="module" src="/src/studioMain.ts"></script>
+  </body>
+</html>

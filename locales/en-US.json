@@ -179,7 +179,9 @@
     "treat_flavor_salmon": "Salmon",
     "treat_flavor_bonito": "Bonito",
     "downloading_short": "Downloading...",
-    "update_failed_short": "Update failed"
+    "update_failed_short": "Update failed",
+    "create_cat": "Create cat",
+    "edit_cat": "Edit"
   },
   "breeds": {
     "black": "Black Cat",
@@ -353,5 +355,33 @@
     "upd_task_check_failed": "Update check task failed: {err}",
     "upd_task_install_failed": "Update install task failed: {err}",
     "tail_save_failed": "Failed to save custom tail keys: {err}"
+  },
+  "studio": {
+    "title": "Create your cat",
+    "edit_title": "Edit your cat",
+    "name": "Name",
+    "name_placeholder": "My Cat",
+    "colour": "Colour",
+    "pattern": "Pattern",
+    "pattern_solid": "Solid",
+    "pattern_tabby": "Tabby",
+    "pattern_tuxedo": "Tuxedo",
+    "pattern_bicolor": "Bicolor",
+    "pattern_calico": "Calico",
+    "pattern_siamese": "Siamese",
+    "socks": "Socks",
+    "socks_label": "White socks",
+    "socks_fixed": "Always white for this pattern",
+    "body": "Body",
+    "body_slim": "Slim",
+    "body_chubby": "Chubby",
+    "fur": "Fur",
+    "fur_short": "Short",
+    "fur_fluffy": "Fluffy",
+    "save": "Save",
+    "cancel": "Cancel",
+    "delete": "Delete cat",
+    "reset": "Reset to original",
+    "save_error": "Couldn't save the cat. Please try again."
   }
 }

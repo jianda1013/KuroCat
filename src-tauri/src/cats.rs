@@ -547,6 +547,11 @@ pub fn builtin_cats() -> Vec<CatSkinConfig> {
     ]
 }
 
+/// Ids of the shipped built-in cats (a custom entry with one of these ids overrides it).
+pub fn builtin_cat_ids() -> Vec<String> {
+    builtin_cats().into_iter().map(|c| c.id).collect()
+}
+
 pub fn load_custom_cats() -> Vec<CatSkinConfig> {
     let path = cats_path();
     if let Ok(content) = fs::read_to_string(&path) {
@@ -932,6 +937,64 @@ pub fn delete_custom_cat(id: &str) -> Result<bool, String> {
     Ok(true)
 }
 
+/// Id for a brand-new cat: `sanitize_cat_id(name)`, suffixed `-2`, `-3`… until it is not in `taken`
+/// (callers pass every existing id, built-ins included, so a new cat never overrides one).
+pub fn unique_new_cat_id(name: &str, taken: &[String]) -> String {
+    let base = sanitize_cat_id(name);
+    if !taken.contains(&base) {
+        return base;
+    }
+    let mut n = 2;
+    loop {
+        let suffix = format!("-{n}");
+        let stem: String = base.chars().take(36 - suffix.len()).collect();
+        let candidate = format!("{stem}{suffix}");
+        if !taken.contains(&candidate) {
+            return candidate;
+        }
+        n += 1;
+    }
+}
+
+/// Saves a cat (assigning a fresh unique id when `is_new`) and optionally makes it the active cat.
+pub fn save_cat_and_maybe_activate(
+    mut cat: CatSkinConfig,
+    activate: bool,
+    is_new: bool,
+) -> Result<CatSkinConfig, String> {
+    if is_new {
+        let taken: Vec<String> = all_cats().into_iter().map(|c| c.id).collect();
+        cat.id = unique_new_cat_id(&cat.name, &taken);
+    }
+    let saved = upsert_custom_cat(cat)?;
+    if activate {
+        activate_cat(&saved.id);
+    }
+    Ok(saved)
+}
+
+/// Makes `id` the active cat in persisted settings.
+pub fn activate_cat(id: &str) {
+    let mut s = crate::config::load_settings();
+    s.cat_breed = id.to_string();
+    crate::config::save_settings(&s);
+}
+
+/// Deletes a custom cat entry. If it was active and no cat with that id remains (i.e. it was not an
+/// override of a built-in), the active cat falls back to `black`.
+pub fn delete_cat_with_fallback(id: &str) -> Result<bool, String> {
+    let clean_id = sanitize_cat_id(id);
+    let removed = delete_custom_cat(&clean_id)?;
+    if removed {
+        let mut s = crate::config::load_settings();
+        if s.cat_breed == clean_id && !cat_exists(&clean_id) {
+            s.cat_breed = "black".to_string();
+            crate::config::save_settings(&s);
+        }
+    }
+    Ok(removed)
+}
+
 pub fn cat_exists(id: &str) -> bool {
     let clean = sanitize_cat_id(id);
     all_cats().iter().any(|c| c.id == clean)
@@ -1197,5 +1260,29 @@ mod tests {
 
         cat.fur_color = "not-a-color".to_string();
         assert!(sanitize_and_validate_cat(&mut cat).is_err());
+    }
+
+    #[test]
+    fn unique_id_avoids_builtins() {
+        assert_eq!(unique_new_cat_id("Calico", &["calico".to_string()]), "calico-2");
+    }
+
+    #[test]
+    fn unique_id_counts_up() {
+        let taken = vec!["mochi".to_string(), "mochi-2".to_string()];
+        assert_eq!(unique_new_cat_id("Mochi", &taken), "mochi-3");
+    }
+
+    #[test]
+    fn unique_id_empty_name() {
+        assert_eq!(unique_new_cat_id("!!!", &[]), "custom-cat");
+    }
+
+    #[test]
+    fn builtin_ids_cover_every_builtin() {
+        let ids = builtin_cat_ids();
+        for id in ["black", "ragdoll", "orange-tabby", "calico", "tuxedo", "siamese"] {
+            assert!(ids.iter().any(|x| x == id), "missing {id}");
+        }
     }
 }
