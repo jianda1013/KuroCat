@@ -149,3 +149,17 @@ describe('studioStateFromSkin', () => {
     expect(st).toMatchObject({ pattern: 'tuxedo', color: '#151518', socks: true, fur: 'short' });
   });
 });
+
+describe('paw details survive saving (Rust sends null for unset Options)', () => {
+  it('white socks get an explicit paw outline and no crease', () => {
+    const s = newCat({ color: '#151518', pattern: 'tuxedo', socks: true });
+    expect(s.pawOutlineColor).toBeTruthy();
+    expect(s.armCreaseColor).toBeUndefined();
+  });
+
+  it('dark bare paws get an explicit crease line and no outline', () => {
+    const s = newCat({ color: '#151518', pattern: 'solid', socks: false });
+    expect(s.armCreaseColor).toBe('rgba(216, 218, 222, 0.62)');
+    expect(s.pawOutlineColor).toBeUndefined();
+  });
+});

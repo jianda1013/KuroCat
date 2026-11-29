@@ -661,6 +661,11 @@ fn get_cats() -> Vec<CatSkinConfig> {
 }
 
 #[tauri::command]
+fn get_builtin_cat_ids() -> Vec<String> {
+    cats::builtin_cat_ids()
+}
+
+#[tauri::command]
 fn save_studio_cat(app: AppHandle, cat: CatSkinConfig, is_new: bool) -> Result<CatSkinConfig, String> {
     let saved = cats::save_cat_and_maybe_activate(cat, true, is_new)?;
     reload_and_emit_all(&app);
@@ -3092,6 +3097,7 @@ pub fn run() {
             get_cats,
             save_studio_cat,
             delete_studio_cat,
+            get_builtin_cat_ids,
             open_cat_studio,
             get_game_active,
             get_tablet_active,

@@ -547,6 +547,11 @@ pub fn builtin_cats() -> Vec<CatSkinConfig> {
     ]
 }
 
+/// Ids of the shipped built-in cats (a custom entry with one of these ids overrides it).
+pub fn builtin_cat_ids() -> Vec<String> {
+    builtin_cats().into_iter().map(|c| c.id).collect()
+}
+
 pub fn load_custom_cats() -> Vec<CatSkinConfig> {
     let path = cats_path();
     if let Ok(content) = fs::read_to_string(&path) {
@@ -1271,5 +1276,13 @@ mod tests {
     #[test]
     fn unique_id_empty_name() {
         assert_eq!(unique_new_cat_id("!!!", &[]), "custom-cat");
+    }
+
+    #[test]
+    fn builtin_ids_cover_every_builtin() {
+        let ids = builtin_cat_ids();
+        for id in ["black", "ragdoll", "orange-tabby", "calico", "tuxedo", "siamese"] {
+            assert!(ids.iter().any(|x| x == id), "missing {id}");
+        }
     }
 }

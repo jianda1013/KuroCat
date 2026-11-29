@@ -1,4 +1,4 @@
-import type { CatSkinConfig } from './catSkins';
+import { isLightColor, type CatSkinConfig } from './catSkins';
 
 export type StudioPattern = 'solid' | 'tabby' | 'tuxedo' | 'bicolor' | 'calico' | 'siamese';
 export type StudioFur = 'short' | 'fluffy';
@@ -169,6 +169,15 @@ export function buildSkinFromStudio(
   if (recolor || touched('socks')) {
     const white = state.socks || patternHasFixedSocks(state.pattern);
     out.pawColor = white ? WARM_WHITE : bareFootColor(out, state.pattern);
+    // Set paw details explicitly: once saved, Rust serializes unset Options as null, which the
+    // renderer reads as "none" rather than "use the default".
+    if (isLightColor(toHexColor(out.pawColor, WARM_WHITE))) {
+      out.pawOutlineColor = out.outlineColor || '#524840';
+      delete out.armCreaseColor;
+    } else {
+      out.armCreaseColor = 'rgba(216, 218, 222, 0.62)';
+      delete out.pawOutlineColor;
+    }
   }
   if (touched('body')) out.bodyChubbiness = CHUBBY_MIN + state.body * CHUBBY_SPAN;
   if (touched('fur')) {

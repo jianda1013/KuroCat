@@ -72,7 +72,7 @@
     <div class="preview"><canvas id="studio-preview" aria-label="Cat preview"></canvas></div>
     <div class="side">
       <h1 id="studio-heading" data-i18n="studio.title">Cat Studio</h1>
-      <form id="studio-form" autocomplete="off">
+      <div id="studio-form">
         <div class="row">
           <label for="studio-name" data-i18n="studio.name">Name</label>
           <input type="text" id="studio-name" maxlength="40" />
@@ -110,7 +110,7 @@
           <span class="label" data-i18n="studio.fur">Fur</span>
           <div class="chips" id="studio-furs"></div>
         </div>
-      </form>
+      </div>
       <div class="error" id="studio-error" role="alert"></div>
       <div class="actions">
         <button type="button" class="btn danger hidden" id="studio-delete"></button>

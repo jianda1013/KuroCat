@@ -17,7 +17,7 @@ import {
 import { applyDomTranslations, t } from './i18n';
 
 const PREVIEW_ID = 'studio-preview';
-const BUILTIN_IDS = new Set(DEFAULT_BUILTIN_CATS.map((c) => c.id));
+let builtinIds = new Set(DEFAULT_BUILTIN_CATS.map((c) => c.id));
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const canvas = $<HTMLCanvasElement>('studio-preview');
@@ -89,7 +89,11 @@ function change<K extends StudioField>(field: K, value: StudioState[K]): void {
 async function load(catId: string | null): Promise<void> {
   let found: CatSkinConfig | undefined;
   if (catId) {
-    const cats = await invoke<CatSkinConfig[]>('get_cats').catch(() => [] as CatSkinConfig[]);
+    const [cats, ids] = await Promise.all([
+      invoke<CatSkinConfig[]>('get_cats').catch(() => [] as CatSkinConfig[]),
+      invoke<string[]>('get_builtin_cat_ids').catch(() => [...builtinIds]),
+    ]);
+    builtinIds = new Set(ids);
     found = cats.find((c) => c.id === catId);
   }
   base = found ?? null;
@@ -98,7 +102,7 @@ async function load(catId: string | null): Promise<void> {
   errorEl.textContent = '';
   headingEl.textContent = found ? t('studio.edit_title') : t('studio.title');
   if (found) {
-    deleteBtn.textContent = BUILTIN_IDS.has(found.id) ? t('studio.reset') : t('studio.delete');
+    deleteBtn.textContent = builtinIds.has(found.id) ? t('studio.reset') : t('studio.delete');
     deleteBtn.classList.remove('hidden');
   } else {
     deleteBtn.classList.add('hidden');
