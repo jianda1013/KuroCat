@@ -1336,50 +1336,140 @@ class CatAudio {
   }
 
   /**
-   * Soft, cozy synthesized notification chime for AI Companion events (done / waiting / error).
+   * Synthesized cat meow for AI Companion events: happy trill (done), "mrrp?" (waiting), grumpy (error).
    * Respects the global sound toggle and leaves zero persistent audio nodes behind.
    */
   public playAgentNotice(kind: 'done' | 'waiting' | 'error'): void {
     const ctx = this.getReadyContext();
     if (!ctx) return;
 
-    const notes: Array<{ freq: number; delay: number; dur: number; gain: number }> =
-      kind === 'done'
-        ? [
-            { freq: 587.33, delay: 0.0, dur: 0.16, gain: 0.085 },
-            { freq: 880.0, delay: 0.095, dur: 0.24, gain: 0.095 },
-          ]
-        : kind === 'waiting'
-          ? [{ freq: 659.25, delay: 0.0, dur: 0.22, gain: 0.075 }]
-          : [
-              { freq: 311.13, delay: 0.0, dur: 0.14, gain: 0.075 },
-              { freq: 246.94, delay: 0.11, dur: 0.20, gain: 0.075 },
-            ];
+    // A meow is a buzzy voice whose pitch arcs while its vowel slides "ee" → "ow".
+    // Each preset: pitch contour [time, Hz], formant pairs [time, F1, F2], length, rolled-"r" trill.
+    const presets: Record<
+      'done' | 'waiting' | 'error',
+      {
+        pitch: Array<[number, number]>;
+        formants: Array<[number, number, number]>;
+        dur: number;
+        gain: number;
+        trill: number;
+        wave: OscillatorType;
+      }
+    > = {
+      // Happy rising trill-meow: "mrr-iaow~!"
+      done: {
+        pitch: [[0, 560], [0.17, 880], [0.36, 820], [0.52, 640]],
+        formants: [[0, 450, 2300], [0.2, 600, 1900], [0.52, 800, 1250]],
+        dur: 0.54,
+        gain: 0.11,
+        trill: 0.12,
+        wave: 'sawtooth',
+      },
+      // Short questioning "mrrp?" that lifts at the end
+      waiting: {
+        pitch: [[0, 520], [0.14, 480], [0.3, 780]],
+        formants: [[0, 400, 1100], [0.14, 500, 1500], [0.3, 380, 2200]],
+        dur: 0.32,
+        gain: 0.1,
+        trill: 0.13,
+        wave: 'sawtooth',
+      },
+      // Low grumpy falling "mrraow."
+      error: {
+        pitch: [[0, 360], [0.12, 400], [0.46, 220]],
+        formants: [[0, 500, 1700], [0.18, 750, 1200], [0.46, 600, 900]],
+        dur: 0.48,
+        gain: 0.1,
+        trill: 0,
+        wave: 'square',
+      },
+    };
+    const p = presets[kind];
 
     try {
       const out = this.getMasterOutput(ctx);
       const t0 = ctx.currentTime + 0.01;
-      for (const n of notes) {
-        const osc = ctx.createOscillator();
-        const g = ctx.createGain();
-        osc.type = kind === 'error' ? 'triangle' : 'sine';
-        osc.frequency.setValueAtTime(n.freq, t0 + n.delay);
-        g.gain.setValueAtTime(0.0001, t0 + n.delay);
-        g.gain.linearRampToValueAtTime(n.gain, t0 + n.delay + 0.018);
-        g.gain.exponentialRampToValueAtTime(0.0001, t0 + n.delay + n.dur);
-        osc.connect(g);
-        g.connect(out);
-        osc.start(t0 + n.delay);
-        osc.stop(t0 + n.delay + n.dur + 0.02);
-        osc.onended = () => {
+      const end = t0 + p.dur;
+      const nodes: AudioNode[] = [];
+
+      const voice = ctx.createOscillator();
+      voice.type = p.wave;
+      voice.frequency.setValueAtTime(p.pitch[0][1], t0);
+      for (const [t, hz] of p.pitch.slice(1)) {
+        voice.frequency.exponentialRampToValueAtTime(hz, t0 + t);
+      }
+
+      // Gentle vibrato so it doesn't sound like a synth sweep
+      const vib = ctx.createOscillator();
+      const vibDepth = ctx.createGain();
+      vib.frequency.setValueAtTime(6.5, t0);
+      vibDepth.gain.setValueAtTime(kind === 'error' ? 4 : 9, t0);
+      vib.connect(vibDepth);
+      vibDepth.connect(voice.frequency);
+
+      // Two vowel formants in parallel
+      const mix = ctx.createGain();
+      mix.gain.setValueAtTime(1, t0);
+      for (const idx of [1, 2] as const) {
+        const bp = ctx.createBiquadFilter();
+        bp.type = 'bandpass';
+        bp.Q.setValueAtTime(idx === 1 ? 5 : 8, t0);
+        bp.frequency.setValueAtTime(p.formants[0][idx], t0);
+        for (const f of p.formants.slice(1)) {
+          bp.frequency.linearRampToValueAtTime(f[idx], t0 + f[0]);
+        }
+        const level = ctx.createGain();
+        level.gain.setValueAtTime(idx === 1 ? 1 : 0.55, t0);
+        voice.connect(bp);
+        bp.connect(level);
+        level.connect(mix);
+        nodes.push(bp, level);
+      }
+
+      // Envelope: soft "m" onset, body, tail-off
+      const env = ctx.createGain();
+      env.gain.setValueAtTime(0.0001, t0);
+      env.gain.linearRampToValueAtTime(p.gain * 0.5, t0 + 0.04);
+      env.gain.linearRampToValueAtTime(p.gain, t0 + Math.min(0.14, p.dur * 0.35));
+      env.gain.setValueAtTime(p.gain, end - p.dur * 0.3);
+      env.gain.exponentialRampToValueAtTime(0.0001, end);
+      mix.connect(env);
+
+      // Rolled "rr" at the start: fast amplitude flutter that fades out
+      let trillOsc: OscillatorNode | null = null;
+      if (p.trill > 0) {
+        const flutter = ctx.createGain();
+        flutter.gain.setValueAtTime(1, t0);
+        trillOsc = ctx.createOscillator();
+        const trillDepth = ctx.createGain();
+        trillOsc.frequency.setValueAtTime(26, t0);
+        trillDepth.gain.setValueAtTime(0.6, t0);
+        trillDepth.gain.linearRampToValueAtTime(0, t0 + p.trill);
+        trillOsc.connect(trillDepth);
+        trillDepth.connect(flutter.gain);
+        env.connect(flutter);
+        flutter.connect(out);
+        nodes.push(flutter, trillDepth);
+      } else {
+        env.connect(out);
+      }
+
+      nodes.push(voice, vib, vibDepth, mix, env);
+      if (trillOsc) nodes.push(trillOsc);
+      for (const osc of [voice, vib, trillOsc]) {
+        if (!osc) continue;
+        osc.start(t0);
+        osc.stop(end + 0.03);
+      }
+      voice.onended = () => {
+        for (const n of nodes) {
           try {
-            osc.disconnect();
-            g.disconnect();
+            n.disconnect();
           } catch {
             // ignore
           }
-        };
-      }
+        }
+      };
     } catch {
       // Never throw on blocked autoplay or missing audio hardware
     }
