@@ -936,7 +936,7 @@ pub fn delete_custom_cat(id: &str) -> Result<bool, String> {
 /// (callers pass every existing id, built-ins included, so a new cat never overrides one).
 pub fn unique_new_cat_id(name: &str, taken: &[String]) -> String {
     let base = sanitize_cat_id(name);
-    if !taken.iter().any(|t| *t == base) {
+    if !taken.contains(&base) {
         return base;
     }
     let mut n = 2;
@@ -944,7 +944,7 @@ pub fn unique_new_cat_id(name: &str, taken: &[String]) -> String {
         let suffix = format!("-{n}");
         let stem: String = base.chars().take(36 - suffix.len()).collect();
         let candidate = format!("{stem}{suffix}");
-        if !taken.iter().any(|t| *t == candidate) {
+        if !taken.contains(&candidate) {
             return candidate;
         }
         n += 1;
