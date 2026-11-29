@@ -66,7 +66,7 @@ function darken(hex: string, amount: number): string {
   return hexOf(r * (1 - amount), g * (1 - amount), b * (1 - amount));
 }
 
-function isDark(hex: string): boolean {
+export function isDark(hex: string): boolean {
   const [r, g, b] = rgbOf(hex);
   return (0.299 * r + 0.587 * g + 0.114 * b) / 255 < 0.16;
 }
