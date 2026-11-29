@@ -680,7 +680,7 @@ fn get_gamepad_active() -> bool {
 fn get_mcp_config() -> String {
     let exe = std::env::current_exe()
         .map(|p| p.to_string_lossy().to_string())
-        .unwrap_or_else(|_| "KuroCat.exe".to_string());
+        .unwrap_or_else(|_| "KuroCat Mac".to_string());
     // Pure, conflict-free Stdio MCP config (compatible with Antigravity, Claude Desktop/Code,
     // Cursor, Codex, WorkBuddy, Windsurf, Trae; HTTP Streamable endpoint is also live on /mcp).
     serde_json::to_string_pretty(&serde_json::json!({
@@ -695,6 +695,65 @@ fn get_mcp_config() -> String {
 }
 
 #[tauri::command]
+fn agent_hooks_status() -> Vec<agent_hooks::ToolStatus> {
+    let env = agent_hooks::HookEnv::current();
+    agent_hooks::Tool::ALL.iter().map(|t| agent_hooks::status(*t, &env)).collect()
+}
+
+#[tauri::command]
+fn agent_hooks_connect(tool: agent_hooks::Tool) -> Result<agent_hooks::ToolStatus, String> {
+    agent_hooks::connect(tool, &agent_hooks::HookEnv::current())
+}
+
+#[tauri::command]
+fn agent_hooks_disconnect(tool: agent_hooks::Tool) -> Result<agent_hooks::ToolStatus, String> {
+    agent_hooks::disconnect(tool, &agent_hooks::HookEnv::current())
+}
+
+/// Runs the exact hook command written into the tool's config with a "done" payload,
+/// so a successful run proves the whole path works. Falls back to an in-process event.
+#[tauri::command]
+async fn agent_hooks_test(app: AppHandle, tool: agent_hooks::Tool) -> Result<String, String> {
+    use std::io::Write;
+    use std::process::{Command, Stdio};
+
+    let env = agent_hooks::HookEnv::current();
+    let payload = agent_hooks::test_payload(tool);
+    let spawned = Command::new("/bin/sh")
+        .arg("-c")
+        .arg(agent_hooks::hook_command(tool, &env.exe))
+        .stdin(Stdio::piped())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn()
+        .ok()
+        .and_then(|mut child| {
+            if let Some(mut stdin) = child.stdin.take() {
+                let _ = stdin.write_all(payload.to_string().as_bytes());
+            }
+            let deadline = Instant::now() + Duration::from_secs(2);
+            loop {
+                match child.try_wait() {
+                    Ok(Some(st)) => return Some(st.success()),
+                    Ok(None) if Instant::now() < deadline => std::thread::sleep(Duration::from_millis(40)),
+                    _ => {
+                        let _ = child.kill();
+                        return Some(false);
+                    }
+                }
+            }
+        })
+        .unwrap_or(false);
+    if spawned {
+        return Ok("spawned".into());
+    }
+    let ev = mcp::parse_hook_payload(&payload, Some(tool.source_name()), None, None)
+        .ok_or_else(|| "Couldn't build a test event".to_string())?;
+    app.emit("kuro-agent-event", &ev).map_err(|e| e.to_string())?;
+    Ok("fallback".into())
+}
+
+#[tauri::command]
 fn get_agent_hooks_config(state: State<'_, AppState>) -> String {
     let port = {
         let s = state.settings.lock().unwrap();
@@ -702,8 +761,8 @@ fn get_agent_hooks_config(state: State<'_, AppState>) -> String {
     };
     let exe = std::env::current_exe()
         .map(|p| p.to_string_lossy().to_string())
-        .unwrap_or_else(|_| "KuroCat.exe".to_string());
-    let exe_json = serde_json::to_string(&exe).unwrap_or_else(|_| "\"KuroCat.exe\"".to_string());
+        .unwrap_or_else(|_| "KuroCat Mac".to_string());
+    let exe_json = serde_json::to_string(&exe).unwrap_or_else(|_| "\"KuroCat Mac\"".to_string());
     let agy_cmd = format!("\"{}\" --hook --source Antigravity", exe);
     let claude_cmd = format!("\"{}\" --hook --source Claude", exe);
     let cursor_cmd = format!("\"{}\" --hook --source Cursor", exe);
@@ -3055,6 +3114,10 @@ pub fn run() {
             diagnose_macos_input,
             get_mcp_config,
             get_agent_hooks_config,
+            agent_hooks_status,
+            agent_hooks_connect,
+            agent_hooks_disconnect,
+            agent_hooks_test,
             get_obs_url,
             broadcast_pet_interaction,
             trigger_pet_emotion,

@@ -344,6 +344,14 @@ fn modify(tool: Tool, env: &HookEnv, add: bool) -> Result<ToolStatus, String> {
     Ok(status(tool, env))
 }
 
+/// A "task finished" payload in the tool's own hook format, used by the menu's Test button.
+pub fn test_payload(tool: Tool) -> Value {
+    match tool {
+        Tool::Claude | Tool::Codex => json!({ "hook_event_name": "Stop", "session_id": "kurocat-test" }),
+        Tool::Cursor => json!({ "hook_event_name": "stop", "status": "completed" }),
+    }
+}
+
 pub fn connect(tool: Tool, env: &HookEnv) -> Result<ToolStatus, String> {
     modify(tool, env, true)
 }
@@ -377,6 +385,15 @@ mod tests {
 
     fn read_json(p: &PathBuf) -> Value {
         serde_json::from_str(&fs::read_to_string(p).unwrap()).unwrap()
+    }
+
+    #[test]
+    fn test_payload_is_done_event() {
+        for tool in Tool::ALL {
+            let ev = crate::mcp::parse_hook_payload(&test_payload(tool), Some(tool.source_name()), None, None)
+                .unwrap_or_else(|| panic!("{:?} payload not parsed", tool));
+            assert_eq!(ev.status.as_deref(), Some("done"), "{:?}", tool);
+        }
     }
 
     #[test]
