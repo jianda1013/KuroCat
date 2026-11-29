@@ -79,6 +79,9 @@ pub struct CatSkinConfig {
     pub tail_fluffy: Option<bool>,
     #[serde(default)]
     pub tail_stripes: Option<bool>,
+    /// 2D longhair look: fuzzy outline, chest ruff, cheek fluff, plume tail.
+    #[serde(default)]
+    pub long_hair: Option<bool>,
 
     // Eyes & face
     #[serde(default = "default_eye_top")]
@@ -1025,7 +1028,8 @@ pub fn cat_schema_guide() -> serde_json::Value {
             "earScale": "Ear size multiplier (0.55..1.55, default 1.0)",
             "earSpacing": "Horizontal ear spread multiplier (0.70..1.35, default 1.0)",
             "earTilt": "Extra outward ear tilt in radians (-0.45 upright .. +0.65 outward/droopy, default 0.0)",
-            "bodyChubbiness": "Torso fullness multiplier (0.80..1.25, default 1.0)"
+            "bodyChubbiness": "Torso fullness multiplier (0.80..1.25, default 1.0)",
+            "longHair": "true = longhair look in 2D: fuzzy outline, chest ruff, cheek fluff, plume tail (3D keeps tailFluffy's bushier tail)"
         },
         "facialFeatureOptions": {
             "eyeScale": "Overall eye size multiplier (0.55..1.45, default 1.0)",
@@ -1284,5 +1288,15 @@ mod tests {
         for id in ["black", "ragdoll", "orange-tabby", "calico", "tuxedo", "siamese"] {
             assert!(ids.iter().any(|x| x == id), "missing {id}");
         }
+    }
+
+    #[test]
+    fn long_hair_round_trips() {
+        let c: CatSkinConfig = serde_json::from_str(
+            r##"{"id":"x","name":"X","furColor":"#111111","eyeColorTop":"#a8913a","longHair":true}"##,
+        )
+        .unwrap();
+        assert_eq!(c.long_hair, Some(true));
+        assert!(serde_json::to_string(&c).unwrap().contains("\"longHair\":true"));
     }
 }

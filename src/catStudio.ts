@@ -66,7 +66,7 @@ function darken(hex: string, amount: number): string {
   return hexOf(r * (1 - amount), g * (1 - amount), b * (1 - amount));
 }
 
-function isDark(hex: string): boolean {
+export function isDark(hex: string): boolean {
   const [r, g, b] = rgbOf(hex);
   return (0.299 * r + 0.587 * g + 0.114 * b) / 255 < 0.16;
 }
@@ -105,7 +105,7 @@ export function studioStateFromSkin(skin: CatSkinConfig): StudioState {
     pattern,
     socks,
     body,
-    fur: skin.tailFluffy ? 'fluffy' : 'short',
+    fur: skin.longHair ? 'fluffy' : 'short',
   };
 }
 
@@ -181,6 +181,7 @@ export function buildSkinFromStudio(
   }
   if (touched('body')) out.bodyChubbiness = CHUBBY_MIN + state.body * CHUBBY_SPAN;
   if (touched('fur')) {
+    out.longHair = state.fur === 'fluffy';
     out.tailFluffy = state.fur === 'fluffy';
     out.whiskerLength = state.fur === 'fluffy' ? 1.2 : 1.0;
   }

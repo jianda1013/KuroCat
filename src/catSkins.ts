@@ -74,6 +74,8 @@ export interface CatSkinConfig {
   tailTipColor?: string;
   tailFluffy?: boolean;
   tailStripes?: boolean;
+  /** 2D longhair look: fuzzy outline, chest ruff, cheek fluff, plume tail. */
+  longHair?: boolean;
 
   eyeColorTop: string;
   eyeColorBottom?: string;
@@ -152,6 +154,7 @@ export interface ResolvedSkin {
   tailTipColor: string;
   tailFluffy: boolean;
   tailStripes: boolean;
+  longHair: boolean;
   eyeColorTop: string;
   eyeColorBottom: string;
   rightEyeColorTop: string;
@@ -321,6 +324,7 @@ export function resolveCustomSkin(raw: CatSkinConfig): ResolvedSkin {
     tailTipColor: raw.tailTipColor || raw.earTipColor || raw.tailColor || fur,
     tailFluffy: Boolean(raw.tailFluffy),
     tailStripes: Boolean(raw.tailStripes || pattern === 'tabby'),
+    longHair: Boolean(raw.longHair),
     eyeColorTop: raw.eyeColorTop || '#5a94d6',
     eyeColorBottom: raw.eyeColorBottom || raw.eyeColorTop || '#a3d2f2',
     rightEyeColorTop: raw.rightEyeColorTop || raw.eyeColorTop || '#5a94d6',
