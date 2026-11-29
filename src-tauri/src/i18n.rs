@@ -7,11 +7,10 @@ use std::sync::OnceLock;
 pub const DEFAULT_LOCALE: &str = "en-US";
 
 #[allow(dead_code)]
-pub const SHIPPED_LOCALES: [&str; 9] = [
-    "zh-CN", "zh-TW", "en-US", "ja-JP", "ko-KR", "es-ES", "pt-BR", "ru-RU", "de-DE",
+pub const SHIPPED_LOCALES: [&str; 8] = [
+    "zh-TW", "en-US", "ja-JP", "ko-KR", "es-ES", "pt-BR", "ru-RU", "de-DE",
 ];
 
-const RAW_ZH_CN: &str = include_str!("../../locales/zh-CN.json");
 const RAW_ZH_TW: &str = include_str!("../../locales/zh-TW.json");
 const RAW_EN_US: &str = include_str!("../../locales/en-US.json");
 const RAW_JA_JP: &str = include_str!("../../locales/ja-JP.json");
@@ -58,7 +57,6 @@ fn catalogs() -> &'static Catalogs {
     static INSTANCE: OnceLock<Catalogs> = OnceLock::new();
     INSTANCE.get_or_init(|| {
         let mut maps = BTreeMap::new();
-        maps.insert("zh-CN", parse_catalog(RAW_ZH_CN));
         maps.insert("zh-TW", parse_catalog(RAW_ZH_TW));
         maps.insert("en-US", parse_catalog(RAW_EN_US));
         maps.insert("ja-JP", parse_catalog(RAW_JA_JP));
@@ -69,12 +67,6 @@ fn catalogs() -> &'static Catalogs {
         maps.insert("de-DE", parse_catalog(RAW_DE_DE));
         Catalogs { maps }
     })
-}
-
-fn is_simplified_chinese(normalized: &str) -> bool {
-    !normalized
-        .split('-')
-        .any(|sub| matches!(sub, "hant" | "tw" | "hk" | "mo"))
 }
 
 /// Resolve any BCP-47 / POSIX locale tag onto one of KuroCat's 5 shipped catalogs.
@@ -94,13 +86,7 @@ pub fn resolve_locale_tag(raw: &str) -> &'static str {
     let normalized = base.replace('_', "-").to_ascii_lowercase();
     let primary = normalized.split('-').next().unwrap_or("");
     match primary {
-        "zh" => {
-            if is_simplified_chinese(&normalized) {
-                "zh-CN"
-            } else {
-                "zh-TW"
-            }
-        }
+        "zh" => "zh-TW",
         "ja" => "ja-JP",
         "ko" => "ko-KR",
         "es" => "es-ES",
@@ -211,8 +197,8 @@ mod tests {
 
     #[test]
     fn resolves_bcp47_and_zh_scripts_accurately() {
-        assert_eq!(resolve_locale_tag("zh-CN"), "zh-CN");
-        assert_eq!(resolve_locale_tag("zh_Hans_SG.UTF-8"), "zh-CN");
+        assert_eq!(resolve_locale_tag("zh-CN"), "zh-TW");
+        assert_eq!(resolve_locale_tag("zh_Hans_SG.UTF-8"), "zh-TW");
         assert_eq!(resolve_locale_tag("zh-TW"), "zh-TW");
         assert_eq!(resolve_locale_tag("zh-HK"), "zh-TW");
         assert_eq!(resolve_locale_tag("zh-Hant-MO"), "zh-TW");
@@ -229,7 +215,7 @@ mod tests {
     #[test]
     fn all_shipped_locales_have_exact_key_and_placeholder_parity() {
         let cats = catalogs();
-        let base = cats.maps.get("zh-CN").expect("zh-CN catalog missing");
+        let base = cats.maps.get("en-US").expect("en-US catalog missing");
         let base_keys: BTreeSet<&String> = base.keys().collect();
         assert!(base_keys.len() >= 80, "expected full desktop catalog");
 

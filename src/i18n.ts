@@ -1,4 +1,3 @@
-import zhCN from '../locales/zh-CN.json';
 import zhTW from '../locales/zh-TW.json';
 import enUS from '../locales/en-US.json';
 import jaJP from '../locales/ja-JP.json';
@@ -9,7 +8,6 @@ import ruRU from '../locales/ru-RU.json';
 import deDE from '../locales/de-DE.json';
 
 export type ShippedLocale =
-  | 'zh-CN'
   | 'zh-TW'
   | 'en-US'
   | 'ja-JP'
@@ -21,7 +19,6 @@ export type ShippedLocale =
 export type LanguageSetting = 'auto' | ShippedLocale;
 
 export const SHIPPED_LOCALES: readonly ShippedLocale[] = [
-  'zh-CN',
   'zh-TW',
   'en-US',
   'ja-JP',
@@ -33,7 +30,6 @@ export const SHIPPED_LOCALES: readonly ShippedLocale[] = [
 ];
 
 const RAW_CATALOGS: Record<ShippedLocale, Record<string, unknown>> = {
-  'zh-CN': zhCN,
   'zh-TW': zhTW,
   'en-US': enUS,
   'ja-JP': jaJP,
@@ -45,7 +41,6 @@ const RAW_CATALOGS: Record<ShippedLocale, Record<string, unknown>> = {
 };
 
 const FLAT_CATALOGS: Record<ShippedLocale, Record<string, string>> = {
-  'zh-CN': {},
   'zh-TW': {},
   'en-US': {},
   'ja-JP': {},
@@ -72,18 +67,13 @@ for (const loc of SHIPPED_LOCALES) {
   flatten('', RAW_CATALOGS[loc], FLAT_CATALOGS[loc]);
 }
 
-function isSimplifiedChinese(normalized: string): boolean {
-  const parts = normalized.split('-');
-  return !parts.some((p) => p === 'hant' || p === 'tw' || p === 'hk' || p === 'mo');
-}
-
 export function resolveLocaleTag(raw?: string | null): ShippedLocale {
   const clean = (raw || '').trim().split('.')[0].split('@')[0];
   if (!clean) return 'en-US';
   const normalized = clean.replace(/_/g, '-').toLowerCase();
   const primary = normalized.split('-')[0];
   if (primary === 'zh') {
-    return isSimplifiedChinese(normalized) ? 'zh-CN' : 'zh-TW';
+    return 'zh-TW';
   }
   if (primary === 'ja') return 'ja-JP';
   if (primary === 'ko') return 'ko-KR';
@@ -98,7 +88,7 @@ export function resolveLocaleTag(raw?: string | null): ShippedLocale {
 export function detectBrowserLocale(): ShippedLocale {
   const navLang =
     (typeof navigator !== 'undefined' && (navigator.languages?.[0] || navigator.language)) ||
-    'zh-CN';
+    'en-US';
   return resolveLocaleTag(navLang);
 }
 

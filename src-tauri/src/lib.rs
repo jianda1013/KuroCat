@@ -884,7 +884,7 @@ fn get_agent_hooks_config(state: State<'_, AppState>) -> String {
     .unwrap_or_default();
 
     let resolved = crate::i18n::effective_locale(&lang);
-    if resolved == "zh-CN" || resolved == "zh-TW" {
+    if resolved == "zh-TW" {
         format!(
             "请帮我把桌面宠物 KuroCat 的**任务状态联动**接入你当前运行的客户端（请自动判断你是 DeepSeek Harness (`dsh`) / OpenCode / Cursor / Windsurf / Claude Code / Codex / Antigravity / Gemini CLI / VS Code Copilot / WorkBuddy / 千问 / 豆包工作版 / Trae 等，目标是干活时桌宠自动敲键盘，思考/待确认/出错/任务完成时实时气泡提醒）：\n\
             1. **情况 A — 无本地 hooks 配置文件的客户端（如豆包工作版、未开放 hooks 的桌面 Agent）**：\n\

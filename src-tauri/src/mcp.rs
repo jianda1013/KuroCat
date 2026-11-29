@@ -1852,7 +1852,7 @@ fn tool_definitions() -> Value {
                     "privacyPasswordGuard": { "type": "boolean" },
                     "eyeGazeMode": { "type": "string", "enum": ["screen", "window"], "description": "Eye tracking reference: 'screen' (screen-center basis to avoid corner eye-rolling, default) or 'window' (classic pet-window-relative tracking)." },
                     "fpsCap": { "type": "integer", "enum": [0, 30, 60], "description": "Frame rate cap: 0 (auto 60), 30 (eco), or 60." },
-                    "language": { "type": "string", "enum": ["auto", "zh-CN", "zh-TW", "en-US", "ja-JP", "ko-KR", "es-ES", "pt-BR", "ru-RU", "de-DE"] },
+                    "language": { "type": "string", "enum": ["auto", "zh-TW", "en-US", "ja-JP", "ko-KR", "es-ES", "pt-BR", "ru-RU", "de-DE"] },
                     "obsEnabled": { "type": "boolean" },
                     "obsPort": { "type": "integer", "minimum": 1024, "maximum": 65535 },
                     "obsHidePet": { "type": "boolean" },

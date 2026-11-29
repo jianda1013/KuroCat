@@ -61,7 +61,6 @@ struct TrayCheckHandles {
     fps_60: CheckMenuItem<Wry>,
     fps_30: CheckMenuItem<Wry>,
     lang_auto: CheckMenuItem<Wry>,
-    lang_zh_cn: CheckMenuItem<Wry>,
     lang_zh_tw: CheckMenuItem<Wry>,
     lang_en_us: CheckMenuItem<Wry>,
     lang_ja_jp: CheckMenuItem<Wry>,
@@ -276,7 +275,6 @@ pub fn sync_checkmarks(s: &AppSettings) {
             let _ = h.fps_30.set_checked(s.fps_cap == 30);
             let _ = h.fps_60.set_checked(s.fps_cap != 30);
             let _ = h.lang_auto.set_checked(s.language == "auto");
-            let _ = h.lang_zh_cn.set_checked(s.language == "zh-CN");
             let _ = h.lang_zh_tw.set_checked(s.language == "zh-TW");
             let _ = h.lang_en_us.set_checked(s.language == "en-US");
             let _ = h.lang_ja_jp.set_checked(s.language == "ja-JP");
@@ -588,7 +586,6 @@ fn build_tray_menu(
 
     let lang_auto = CheckMenuItem::with_id(app, "lang_auto", t(lang, "tray.lang_auto"), true, initial.language == "auto", None::<&str>)?;
     let lang_sep = PredefinedMenuItem::separator(app)?;
-    let lang_zh_cn = CheckMenuItem::with_id(app, "lang_zh-CN", "简体中文", true, initial.language == "zh-CN", None::<&str>)?;
     let lang_zh_tw = CheckMenuItem::with_id(app, "lang_zh-TW", "繁體中文", true, initial.language == "zh-TW", None::<&str>)?;
     let lang_en_us = CheckMenuItem::with_id(app, "lang_en-US", "English", true, initial.language == "en-US", None::<&str>)?;
     let lang_ja_jp = CheckMenuItem::with_id(app, "lang_ja-JP", "日本語", true, initial.language == "ja-JP", None::<&str>)?;
@@ -604,7 +601,6 @@ fn build_tray_menu(
         &[
             &lang_auto,
             &lang_sep,
-            &lang_zh_cn,
             &lang_zh_tw,
             &lang_en_us,
             &lang_ja_jp,
@@ -793,7 +789,6 @@ fn build_tray_menu(
         fps_60,
         fps_30,
         lang_auto,
-        lang_zh_cn,
         lang_zh_tw,
         lang_en_us,
         lang_ja_jp,
@@ -1298,7 +1293,6 @@ pub fn setup_tray(app: &AppHandle, initial: &AppSettings) -> tauri::Result<()> {
                 "fps_60" => apply_fps_cap_and_save(app, 0),
                 "fps_30" => apply_fps_cap_and_save(app, 30),
                 "lang_auto" => apply_language_and_save(app, "auto"),
-                "lang_zh-CN" => apply_language_and_save(app, "zh-CN"),
                 "lang_zh-TW" => apply_language_and_save(app, "zh-TW"),
                 "lang_en-US" => apply_language_and_save(app, "en-US"),
                 "lang_ja-JP" => apply_language_and_save(app, "ja-JP"),
