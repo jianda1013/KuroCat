@@ -9,6 +9,7 @@ mod input_hook;
 mod mac_keycodes;
 #[cfg(target_os = "macos")]
 mod macos_window;
+mod agent_hooks;
 mod mcp;
 mod obs;
 mod privacy;
