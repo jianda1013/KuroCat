@@ -5348,7 +5348,7 @@ export class KuroCatEngine {
 
     if (this.customSkin) {
       const s = this.customSkin;
-      const tailW = s.tailFluffy ? 20.0 : 16.0;
+      const tailW = s.longHair ? 30.0 : s.tailFluffy ? 20.0 : 16.0;
       if (s.outlineColor) {
         if (!this.chromaKeyBg) {
           ctx.shadowColor = 'rgba(30, 32, 40, 0.22)';
@@ -5378,7 +5378,29 @@ export class KuroCatEngine {
       ctx.bezierCurveTo(cp1X, cp1Y, cp2X, cp2Y, endX, endY);
       ctx.stroke();
 
-      if (s.tailFluffy) {
+      if (s.longHair) {
+        // Plume tail: feathery fringe along both sides of the thick stroke.
+        const bez = (u: number, a: number, b: number, c: number, d: number) => {
+          const v = 1 - u;
+          return v * v * v * a + 3 * v * v * u * b + 3 * v * u * u * c + u * u * u * d;
+        };
+        const centre: P2[] = [];
+        for (let i = 0; i <= 12; i++) {
+          const u = 0.08 + 0.92 * (i / 12); // start just off the body
+          centre.push({ x: bez(u, startX, cp1X, cp2X, endX), y: bez(u, startY, cp1Y, cp2Y, endY) });
+        }
+        for (const side of [1, -1] as const) {
+          const edge = centre.map((p, i) => {
+            const a = centre[Math.max(0, i - 1)];
+            const b = centre[Math.min(centre.length - 1, i + 1)];
+            const len = Math.hypot(b.x - a.x, b.y - a.y) || 1;
+            const nx = ((b.y - a.y) / len) * side;
+            const ny = (-(b.x - a.x) / len) * side;
+            return { x: p.x + nx * tailW * 0.42, y: p.y + ny * tailW * 0.42 };
+          });
+          this.drawFurRun(ctx, edge, side, { length: 7, spacing: 9, seed: side === 1 ? 83 : 89, inset: 4 }, tailGrad, s.outlineColor);
+        }
+      } else if (s.tailFluffy) {
         ctx.fillStyle = s.tailTipColor;
         ctx.beginPath();
         ctx.ellipse(
@@ -8327,7 +8349,7 @@ export class KuroCatEngine {
     run: readonly P2[],
     side: 1 | -1,
     opts: { length: number; spacing: number; seed: number; inset: number },
-    fill: string,
+    fill: string | CanvasGradient,
     outline: string | null,
   ): void {
     const fringe = furFringe(run, { length: opts.length, spacing: opts.spacing, side, seed: opts.seed });
