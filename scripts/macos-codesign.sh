@@ -5,7 +5,7 @@
 # requirement. An ad hoc signature pins that requirement to the binary hash, so every release
 # looks like a different app and users have to grant the permissions again. Signing every
 # release with the same certificate (a self-signed one is enough) keeps the requirement at
-# identifier "com.kurocat.pet" and certificate leaf = H"...", which later releases satisfy.
+# identifier "com.jianda1013.kurocat-mac" and certificate leaf = H"...", which later releases satisfy.
 #
 # 'sign' picks the identity in this order:
 #   1. MACOS_SIGNING_CERT_P12_BASE64 + MACOS_SIGNING_CERT_PASSWORD (CI secrets), imported into

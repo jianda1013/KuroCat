@@ -59,7 +59,10 @@ jobs:
               TAG="v$(node -p "require('./package.json').version")"
             fi
           fi
-          APP_PATH="src-tauri/target/universal-apple-darwin/release/bundle/macos/KuroCat.app"
+          BUNDLE_DIR="src-tauri/target/universal-apple-darwin/release/bundle/macos"
+          APP_NAME="KuroCat Mac.app"
+          APP_PATH="$BUNDLE_DIR/$APP_NAME"
+          ASSET="KuroCat-Mac-${TAG}-macos-universal"
           test -d "$APP_PATH"
           echo "=== Verify macOS minimum version & Universal slices ==="
           plutil -p "$APP_PATH/Contents/Info.plist" | grep -i MinimumSystemVersion || true
@@ -72,20 +75,23 @@ jobs:
           mkdir -p dmg_staging
           cp -R "$APP_PATH" dmg_staging/
           ln -s /Applications dmg_staging/Applications
-          hdiutil create -volname "KuroCat" -srcfolder dmg_staging -ov -format UDZO "KuroCat-${TAG}-macos-universal.dmg"
-          tar -czf "KuroCat-${TAG}-macos-universal.app.tar.gz" -C "src-tauri/target/universal-apple-darwin/release/bundle/macos" "KuroCat.app"
-          ls -lh "KuroCat-${TAG}-macos-universal.dmg" "KuroCat-${TAG}-macos-universal.app.tar.gz"
+          hdiutil create -volname "KuroCat Mac" -srcfolder dmg_staging -ov -format UDZO "${ASSET}.dmg"
+          tar -czf "${ASSET}.app.tar.gz" -C "$BUNDLE_DIR" "$APP_NAME"
+          ls -lh "${ASSET}.dmg" "${ASSET}.app.tar.gz"
           echo "=== Verify the app inside each release artifact ==="
-          scripts/macos-codesign.sh verify-artifact "KuroCat-${TAG}-macos-universal.dmg" "$REQUIREMENT"
-          scripts/macos-codesign.sh verify-artifact "KuroCat-${TAG}-macos-universal.app.tar.gz" "$REQUIREMENT"
+          scripts/macos-codesign.sh verify-artifact "${ASSET}.dmg" "$REQUIREMENT"
+          scripts/macos-codesign.sh verify-artifact "${ASSET}.app.tar.gz" "$REQUIREMENT"
+          echo "=== SHA-256 (for the Homebrew cask) ==="
+          shasum -a 256 "${ASSET}.dmg" | tee "${ASSET}.dmg.sha256"
 
       - name: Upload macOS artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: kurocat-macos-universal
+          name: kurocat-mac-universal
           path: |
-            KuroCat-*-macos-universal.dmg
-            KuroCat-*-macos-universal.app.tar.gz
+            KuroCat-Mac-*-macos-universal.dmg
+            KuroCat-Mac-*-macos-universal.dmg.sha256
+            KuroCat-Mac-*-macos-universal.app.tar.gz
 
       - name: Publish macOS assets to GitHub Release
         if: startsWith(github.ref, 'refs/tags/v')
@@ -93,5 +99,6 @@ jobs:
         with:
           draft: true
           files: |
-            KuroCat-*-macos-universal.dmg
-            KuroCat-*-macos-universal.app.tar.gz
+            KuroCat-Mac-*-macos-universal.dmg
+            KuroCat-Mac-*-macos-universal.dmg.sha256
+            KuroCat-Mac-*-macos-universal.app.tar.gz

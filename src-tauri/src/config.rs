@@ -607,16 +607,52 @@ impl Default for AppSettings {
     }
 }
 
+/// Bundle identifier of this build (must match `identifier` in tauri.conf.json).
+/// Distinct from the upstream KuroCat (`com.kurocat.pet`) so both can be installed side by side.
+pub const APP_BUNDLE_ID: &str = "com.jianda1013.kurocat-mac";
+
+/// Data folder of this build, and the upstream folder it was copied from once.
+const APP_DATA_DIR_NAME: &str = "kurocat-mac";
+const LEGACY_APP_DATA_DIR_NAME: &str = "kuro-cat-pet";
+
 pub fn app_data_dir() -> PathBuf {
     #[cfg(target_os = "macos")]
     {
         let home = std::env::var("HOME")
             .map(PathBuf::from)
             .unwrap_or_else(|_| PathBuf::from("."));
-        home.join("Library")
-            .join("Application Support")
-            .join("kuro-cat-pet")
+        let support = home.join("Library").join("Application Support");
+        let dir = support.join(APP_DATA_DIR_NAME);
+        static MIGRATE: std::sync::Once = std::sync::Once::new();
+        MIGRATE.call_once(|| migrate_legacy_data_dir(&support.join(LEGACY_APP_DATA_DIR_NAME), &dir));
+        dir
     }
+}
+
+/// First launch only: copy (never move) settings and custom cats from the upstream
+/// KuroCat folder, so an existing setup carries over and the upstream app keeps its own.
+fn migrate_legacy_data_dir(legacy: &std::path::Path, dir: &std::path::Path) {
+    if dir.exists() || !legacy.is_dir() {
+        return;
+    }
+    if let Err(error) = copy_dir_recursive(legacy, dir) {
+        eprintln!("[KuroCat] Could not copy settings from {}: {error}", legacy.display());
+    }
+}
+
+fn copy_dir_recursive(src: &std::path::Path, dst: &std::path::Path) -> std::io::Result<()> {
+    fs::create_dir_all(dst)?;
+    for entry in fs::read_dir(src)? {
+        let entry = entry?;
+        let target = dst.join(entry.file_name());
+        let kind = entry.file_type()?;
+        if kind.is_dir() {
+            copy_dir_recursive(&entry.path(), &target)?;
+        } else if kind.is_file() {
+            fs::copy(entry.path(), &target)?;
+        }
+    }
+    Ok(())
 }
 
 pub fn config_path() -> PathBuf {
@@ -674,7 +710,7 @@ pub fn try_save_settings(settings: &AppSettings) -> std::io::Result<()> {
 pub fn set_autostart(enabled: bool) -> Result<(), String> {
     let home = std::env::var("HOME").map_err(|e| e.to_string())?;
     let agents_dir = PathBuf::from(home).join("Library").join("LaunchAgents");
-    let plist_path = agents_dir.join("com.kurocat.pet.plist");
+    let plist_path = agents_dir.join(format!("{APP_BUNDLE_ID}.plist"));
 
     if enabled {
         fs::create_dir_all(&agents_dir).map_err(|e| e.to_string())?;
@@ -688,7 +724,7 @@ pub fn set_autostart(enabled: bool) -> Result<(), String> {
 <plist version="1.0">
 <dict>
     <key>Label</key>
-    <string>com.kurocat.pet</string>
+    <string>{}</string>
     <key>ProgramArguments</key>
     <array>
         <string>{}</string>
@@ -698,6 +734,7 @@ pub fn set_autostart(enabled: bool) -> Result<(), String> {
 </dict>
 </plist>
 "#,
+            APP_BUNDLE_ID,
             exe
         );
         fs::write(plist_path, plist).map_err(|e| e.to_string())

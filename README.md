@@ -1,6 +1,6 @@
 <div align="center">
   <img src="src-tauri/icons/128x128.png" alt="KuroCat" width="84" height="84" />
-  <h1>KuroCat for macOS</h1>
+  <h1>KuroCat Mac</h1>
   <p>
     <strong>Open-source 3D / 2D transparent desktop typing cat &amp; AI coding companion — macOS-only build</strong><br />
     <sub>Rust + Tauri v2 · 6 Cats + BigFish Whale-Girl · Password Privacy Guard · OBS Alpha Overlay · Built-in MCP Studio</sub>
@@ -14,7 +14,19 @@
 </div>
 
 > [!NOTE]
-> This is a **macOS-only fork** of [qianyiai/KuroCat](https://github.com/qianyiai/KuroCat). Windows, Linux, Android and the website have been removed from this codebase. For other platforms or official prebuilt downloads, use the upstream project.
+> **KuroCat Mac** is an unofficial, macOS-only fork of [qianyiai/KuroCat](https://github.com/qianyiai/KuroCat), shipped as a separate app (`com.jianda1013.kurocat-mac`) that can sit next to the original. Windows, Linux, Android and the website have been removed from this codebase. For other platforms or the official builds, use the upstream project.
+
+## 📥 Install
+
+**Homebrew (recommended — clears the quarantine flag for you):**
+
+```bash
+brew install --cask jianda1013/tap/kurocat-mac
+```
+
+**Manual download:** grab `KuroCat-Mac-<version>-macos-universal.dmg` from [Releases](https://github.com/jianda1013/KuroCat/releases/latest), drag **KuroCat Mac** into Applications, then see [First Run & Permissions](#-first-run--permissions).
+
+Updates: `brew upgrade --cask kurocat-mac`, or use **Check Update** in the app, which installs the latest release from this repository.
 
 ## 🎬 Demos
 
@@ -61,7 +73,7 @@ npm run tauri -- build --target universal-apple-darwin
 
 The `.app` is written to `src-tauri/target/<target>/release/bundle/macos/`.
 
-**CI release:** pushing a `v*` tag (or running the *Build macOS Release* workflow manually) builds, signs and verifies a universal `.dmg` and `.app.tar.gz`, uploaded as workflow artifacts.
+**CI release:** pushing a `v*` tag builds, signs and verifies a universal `KuroCat-Mac-<tag>-macos-universal.dmg` and `.app.tar.gz` and attaches them to a **draft** GitHub Release; publish the draft to ship it (running the *Build macOS Release* workflow manually only uploads workflow artifacts). Then bump the Homebrew cask with `scripts/update-homebrew-cask.sh <version>`.
 
 <details>
 <summary><b>Release signing (optional — keeps Accessibility permissions across updates)</b></summary>
@@ -78,9 +90,9 @@ gh secret set MACOS_SIGNING_CERT_PASSWORD < /path/outside/repo/kurocat-signing/k
 
 ## 🍎 First Run & Permissions
 
-- **"Unverified developer" or "damaged" warning** on an unsigned build: run once in Terminal:
+- **"Unverified developer" or "damaged" warning** (the app is not notarized by Apple; Homebrew installs skip this): run once in Terminal:
   ```bash
-  xattr -cr /Applications/KuroCat.app && open /Applications/KuroCat.app
+  xattr -cr "/Applications/KuroCat Mac.app" && open "/Applications/KuroCat Mac.app"
   ```
 - **Global keyboard & mouse reactions:** enable `KuroCat` under **System Settings → Privacy & Security** in both **Accessibility** and **Input Monitoring**. If permissions stop working after replacing the app, remove it with `−` and re-add it with `+`.
 - **OBS overlay:** right-click the pet or the menu-bar icon → **Copy OBS Overlay URL** (`http://127.0.0.1:27421/obs`) and add it as a Browser Source — native alpha, no chroma key.
@@ -107,7 +119,7 @@ KuroCat ships a zero-dependency **Stdio** and local **Streamable HTTP (`127.0.0.
 {
   "mcpServers": {
     "kurocat": {
-      "command": "/Applications/KuroCat.app/Contents/MacOS/KuroCat",
+      "command": "/Applications/KuroCat Mac.app/Contents/MacOS/KuroCat",
       "args": ["--mcp"]
     }
   }
@@ -137,7 +149,7 @@ KuroCat ships a zero-dependency **Stdio** and local **Streamable HTTP (`127.0.0.
 | `set_agent_status` | Sync AI agent state (thinking, coding, running command, waiting, error, done) |
 | `trigger_action` | Trigger animations (`pet`, `happy`, `angry`, `curious`, `sleep`, `wake`, `tail_pat`) |
 
-Custom skins are stored in `~/Library/Application Support/kuro-cat-pet/cats.json` with live hot-reload.
+Custom skins are stored in `~/Library/Application Support/kurocat-mac/cats.json` with live hot-reload (on first launch, existing settings and skins are copied over from the original KuroCat's `kuro-cat-pet` folder).
 
 </details>
 

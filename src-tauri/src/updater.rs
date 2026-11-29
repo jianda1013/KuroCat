@@ -3,10 +3,10 @@ use std::path::PathBuf;
 use std::sync::{Mutex, OnceLock};
 use tauri::{AppHandle, Emitter};
 
-const OFFICIAL_API_LATEST: &str = "https://kurocat.org/releases/latest.json";
-const QIANYI_API_LATEST: &str = "https://qianyi.one/kurocat/releases/latest.json";
-const REPO_API_LATEST: &str = "https://api.github.com/repos/qianyiai/KuroCat/releases/latest";
-const REPO_RELEASES_PAGE: &str = "https://github.com/qianyiai/KuroCat/releases/latest";
+/// GitHub repository whose published releases this build updates from.
+const UPDATE_REPO: &str = "jianda1013/KuroCat";
+const REPO_API_LATEST: &str = "https://api.github.com/repos/jianda1013/KuroCat/releases/latest";
+const REPO_RELEASES_PAGE: &str = "https://github.com/jianda1013/KuroCat/releases/latest";
 
 const BG_UPDATE_INITIAL_DELAY_SECS: u64 = 8;
 const BG_UPDATE_BASE_INTERVAL_SECS: u64 = 30 * 60;
@@ -131,16 +131,19 @@ fn summarize_notes(body: Option<&str>) -> String {
         .collect()
 }
 
-/// Local-only network policy: the updater may only talk to loopback hosts.
-/// Every outbound request (release check + installer download) passes through here, so
-/// requests to kurocat.org / qianyi.one / api.github.com are refused before any socket opens.
-fn ensure_loopback_url(url: &str) -> Result<(), String> {
+/// Update network policy: besides loopback hosts, the updater may only reach this fork's
+/// GitHub release endpoints over HTTPS (the release API and release-asset downloads).
+/// Every outbound request (release check + installer download) passes through here, so any
+/// other host (e.g. the upstream kurocat.org mirrors) is refused before a socket opens.
+fn ensure_allowed_update_url(url: &str) -> Result<(), String> {
     let lower = url.trim().to_ascii_lowercase();
+    let is_https = lower.starts_with("https://");
     let rest = lower
         .strip_prefix("https://")
         .or_else(|| lower.strip_prefix("http://"))
         .ok_or_else(|| format!("Blocked non-HTTP update URL: {}", url))?;
     let authority = rest.split(['/', '?', '#']).next().unwrap_or("");
+    let path = &rest[authority.len()..];
     // Drop any `user:pass@` prefix so `http://127.0.0.1@evil.com` resolves to `evil.com`.
     let host_port = authority.rsplit('@').next().unwrap_or("");
     let host = if let Some(v6) = host_port.strip_prefix('[') {
@@ -153,21 +156,30 @@ fn ensure_loopback_url(url: &str) -> Result<(), String> {
             .parse::<std::net::IpAddr>()
             .map(|ip| ip.is_loopback())
             .unwrap_or(false);
-    if is_loopback {
+    let repo = UPDATE_REPO.to_ascii_lowercase();
+    let is_repo_release = is_https
+        && !authority.contains('@')
+        && ((authority == "api.github.com" && path.starts_with(&format!("/repos/{repo}/releases/")))
+            || (authority == "github.com" && path.starts_with(&format!("/{repo}/releases/download/"))));
+    if is_loopback || is_repo_release {
         Ok(())
     } else {
         eprintln!("[KuroCat] Blocked outbound network request to external host: {}", url);
-        Err(format!("Blocked outbound request to external host '{}' (local-only policy)", host))
+        Err(format!("Blocked outbound request to external host '{}' (update policy)", host))
     }
 }
 
 fn fetch_json_from_url(url: &str, accept: &str, connect_secs: &str, max_secs: &str) -> Result<String, String> {
     use std::process::Command;
 
-    ensure_loopback_url(url)?;
+    ensure_allowed_update_url(url)?;
     let output = Command::new("/usr/bin/curl")
         .args([
             "-fsSL",
+            "--proto",
+            "=https,http",
+            "--proto-redir",
+            "=https",
             "--connect-timeout",
             connect_secs,
             "--max-time",
@@ -200,15 +212,7 @@ fn fetch_json_from_url(url: &str, accept: &str, connect_secs: &str, max_secs: &s
 }
 
 fn fetch_latest_release_json() -> Result<String, String> {
-    // Primary: official kurocat.org CDN mirror (zero GitHub API rate limit, fresh no-cache check)
-    for url in [OFFICIAL_API_LATEST, QIANYI_API_LATEST] {
-        if let Ok(text) = fetch_json_from_url(url, "Accept: application/json", "5", "9") {
-            if serde_json::from_str::<GhRelease>(&text).is_ok() {
-                return Ok(text);
-            }
-        }
-    }
-    // Fallback: official GitHub Releases API
+    // Latest *published* release of this fork (drafts and pre-releases are not returned).
     fetch_json_from_url(REPO_API_LATEST, "Accept: application/vnd.github+json", "10", "20")
 }
 
@@ -286,14 +290,16 @@ fn install_macos_update(app: &AppHandle, info: &UpdateInfo) -> Result<(), String
         .as_deref()
         .unwrap_or("KuroCat-macos-universal.app.tar.gz");
 
-    if !asset_name.to_ascii_lowercase().ends_with(".tar.gz") {
-        open_url_in_browser(url);
+    // Only swap the app in place when GitHub supplied a SHA-256 digest to verify against;
+    // otherwise send the user to the release page to download it themselves.
+    if !asset_name.to_ascii_lowercase().ends_with(".tar.gz") || info.asset_sha256.is_none() {
+        open_url_in_browser(&info.release_url);
         return Ok(());
     }
-    ensure_loopback_url(url)?;
+    ensure_allowed_update_url(url)?;
 
     let app_bundle = find_current_macos_app_bundle()
-        .unwrap_or_else(|| PathBuf::from("/Applications/KuroCat.app"));
+        .unwrap_or_else(|| PathBuf::from("/Applications/KuroCat Mac.app"));
 
     emit_progress(
         app,
@@ -310,6 +316,10 @@ fn install_macos_update(app: &AppHandle, info: &UpdateInfo) -> Result<(), String
     let dl = Command::new("/usr/bin/curl")
         .args([
             "-fsSL",
+            "--proto",
+            "=https,http",
+            "--proto-redir",
+            "=https",
             "--connect-timeout",
             "15",
             "--max-time",
@@ -327,7 +337,7 @@ fn install_macos_update(app: &AppHandle, info: &UpdateInfo) -> Result<(), String
         return Err(crate::i18n::ui("native.upd_download_pkg_failed"));
     }
 
-    // Verify SHA-256 if GitHub Release provided a digest
+    // Verify the SHA-256 digest GitHub published for the asset
     if let Some(expected_sha) = info.asset_sha256.as_deref() {
         emit_progress(
             app,
@@ -361,7 +371,7 @@ fn install_macos_update(app: &AppHandle, info: &UpdateInfo) -> Result<(), String
         return Err(crate::i18n::ui("native.upd_unzip_pkg_failed"));
     }
 
-    // Find extracted .app (KuroCat.app or KuroCatPet.app)
+    // Find the extracted .app (e.g. "KuroCat Mac.app")
     let new_app = std::fs::read_dir(&extract_dir)
         .ok()
         .and_then(|mut it| {
@@ -402,8 +412,8 @@ fn install_macos_update(app: &AppHandle, info: &UpdateInfo) -> Result<(), String
            /usr/bin/xattr -dr com.apple.quarantine '{dst}' 2>/dev/null || true; \
            REQ=$(/usr/bin/codesign -d -r- '{dst}' 2>&1 || true); \
            if printf '%s' \"$REQ\" | /usr/bin/grep -q 'cdhash' && ! printf '%s' \"$REQ\" | /usr/bin/grep -q 'anchor apple'; then \
-             /usr/bin/tccutil reset Accessibility com.kurocat.pet >/dev/null 2>&1 || true; \
-             /usr/bin/tccutil reset ListenEvent com.kurocat.pet >/dev/null 2>&1 || true; \
+             /usr/bin/tccutil reset Accessibility {bundle_id} >/dev/null 2>&1 || true; \
+             /usr/bin/tccutil reset ListenEvent {bundle_id} >/dev/null 2>&1 || true; \
              sleep 0.2; \
            fi; \
            /usr/bin/open -n '{dst}' --args --wait-pid {pid}; \
@@ -416,6 +426,7 @@ fn install_macos_update(app: &AppHandle, info: &UpdateInfo) -> Result<(), String
         src = src_str,
         tmp = tmp_str,
         url = info.release_url.replace('\'', "'\\''"),
+        bundle_id = crate::config::APP_BUNDLE_ID,
     );
 
     Command::new("/bin/sh")
@@ -545,25 +556,25 @@ mod tests {
     }
 
     #[test]
-    fn qianyi_mirror_latest_json_parses_assets_and_digest() {
+    fn fork_release_json_parses_assets_and_digest() {
         let sample = r#"{
             "tag_name": "v9.9.9",
-            "html_url": "https://qianyi.one/kurocat/",
+            "html_url": "https://github.com/jianda1013/KuroCat/releases/tag/v9.9.9",
             "body": "Performance & UX update",
             "assets": [
                 {
-                    "name": "KuroCat-9.9.9-macos-universal.app.tar.gz",
-                    "browser_download_url": "https://qianyi.one/kurocat/releases/v9.9.9/KuroCat-9.9.9-macos-universal.app.tar.gz",
+                    "name": "KuroCat-Mac-v9.9.9-macos-universal.app.tar.gz",
+                    "browser_download_url": "https://github.com/jianda1013/KuroCat/releases/download/v9.9.9/KuroCat-Mac-v9.9.9-macos-universal.app.tar.gz",
                     "size": 3100000,
                     "digest": "sha256:05c1be2c444f5303770f6d59e216bc0ed7b69321fc44368e4ec231405570f950"
                 }
             ]
         }"#;
-        let rel: GhRelease = serde_json::from_str(sample).expect("parse mirror json");
+        let rel: GhRelease = serde_json::from_str(sample).expect("parse release json");
         assert!(is_newer_version(&rel.tag_name, CURRENT_VERSION));
         let mac_asset = select_asset(&rel.assets, "macos-app").expect("select mac tar.gz");
         assert!(mac_asset.name.ends_with(".app.tar.gz"));
-        assert!(mac_asset.browser_download_url.starts_with("https://qianyi.one/"));
+        assert!(ensure_allowed_update_url(&mac_asset.browser_download_url).is_ok());
         assert_eq!(
             extract_sha256(&mac_asset.digest).as_deref(),
             Some("05c1be2c444f5303770f6d59e216bc0ed7b69321fc44368e4ec231405570f950")
@@ -602,17 +613,22 @@ mod tests {
     #[test]
     #[ignore = "requires live internet access to GitHub API"]
     fn live_check_latest_update_uses_native_http() {
-        let info = check_latest_update().expect("native WinHTTP release check should succeed");
+        let info = check_latest_update().expect("GitHub release check should succeed");
         assert!(!info.latest_version.is_empty());
         assert!(info.download_url.is_some());
     }
 
     #[test]
-    fn loopback_guard_blocks_external_hosts() {
+    fn update_guard_allows_only_this_repo_and_loopback() {
         for url in [
-            OFFICIAL_API_LATEST,
-            QIANYI_API_LATEST,
-            REPO_API_LATEST,
+            "https://kurocat.org/releases/latest.json",
+            "https://qianyi.one/kurocat/releases/latest.json",
+            "https://api.github.com/repos/qianyiai/KuroCat/releases/latest",
+            "https://github.com/qianyiai/KuroCat/releases/download/v1/x.dmg",
+            "https://api.github.com/repos/jianda1013/KuroCat-evil/releases/latest",
+            "http://api.github.com/repos/jianda1013/KuroCat/releases/latest",
+            "https://user@api.github.com/repos/jianda1013/KuroCat/releases/latest",
+            "https://api.github.com.evil.example/repos/jianda1013/KuroCat/releases/latest",
             "https://evil.example/x",
             "http://127.0.0.1@evil.example/x",
             "http://127.0.0.1.evil.example/x",
@@ -620,21 +636,18 @@ mod tests {
             "http://10.0.0.5/x",
             "ftp://127.0.0.1/x",
         ] {
-            assert!(ensure_loopback_url(url).is_err(), "should block {url}");
+            assert!(ensure_allowed_update_url(url).is_err(), "should block {url}");
         }
         for url in [
+            REPO_API_LATEST,
+            "https://github.com/jianda1013/KuroCat/releases/download/v5.2.0/KuroCat-Mac-v5.2.0-macos-universal.app.tar.gz",
             "http://127.0.0.1:8080/dl?v=1",
             "http://localhost/latest.json",
             "https://[::1]:9000/x",
             "http://127.0.0.1",
         ] {
-            assert!(ensure_loopback_url(url).is_ok(), "should allow {url}");
+            assert!(ensure_allowed_update_url(url).is_ok(), "should allow {url}");
         }
     }
 
-    #[test]
-    fn release_check_is_blocked_without_touching_network() {
-        let err = check_latest_update().expect_err("external release check must be blocked");
-        assert!(err.contains("Blocked"), "unexpected error: {err}");
-    }
 }
