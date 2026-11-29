@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { CatSkinConfig } from './catSkins';
+import { resolveCustomSkin, type CatSkinConfig } from './catSkins';
 import {
   DEFAULT_STUDIO_STATE,
   buildSkinFromStudio,
@@ -161,5 +161,34 @@ describe('paw details survive saving (Rust sends null for unset Options)', () =>
     const s = newCat({ color: '#151518', pattern: 'solid', socks: false });
     expect(s.armCreaseColor).toBe('rgba(216, 218, 222, 0.62)');
     expect(s.pawOutlineColor).toBeUndefined();
+  });
+});
+
+describe('longHair', () => {
+  it('fluffy sets longHair and tailFluffy', () => {
+    const s = newCat({ fur: 'fluffy' });
+    expect(s.longHair).toBe(true);
+    expect(s.tailFluffy).toBe(true);
+    expect(s.whiskerLength).toBe(1.2);
+  });
+
+  it('short clears longHair', () => {
+    const s = newCat({ fur: 'short' });
+    expect(s.longHair).toBe(false);
+    expect(s.tailFluffy).toBe(false);
+  });
+
+  it('old tailFluffy-only cat reads as short and saves unchanged', () => {
+    const base: CatSkinConfig = { ...newCat({ fur: 'short' }), id: 'old', tailFluffy: true };
+    delete base.longHair;
+    const st = studioStateFromSkin(base);
+    expect(st.fur).toBe('short');
+    expect(buildSkinFromStudio(st, base, new Set(), 'old')).toEqual(base);
+  });
+
+  it('resolveCustomSkin defaults longHair to false', () => {
+    const raw = newCat({});
+    delete raw.longHair;
+    expect(resolveCustomSkin(raw).longHair).toBe(false);
   });
 });

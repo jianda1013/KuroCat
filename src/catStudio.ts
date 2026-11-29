@@ -105,7 +105,7 @@ export function studioStateFromSkin(skin: CatSkinConfig): StudioState {
     pattern,
     socks,
     body,
-    fur: skin.tailFluffy ? 'fluffy' : 'short',
+    fur: skin.longHair ? 'fluffy' : 'short',
   };
 }
 
@@ -181,6 +181,7 @@ export function buildSkinFromStudio(
   }
   if (touched('body')) out.bodyChubbiness = CHUBBY_MIN + state.body * CHUBBY_SPAN;
   if (touched('fur')) {
+    out.longHair = state.fur === 'fluffy';
     out.tailFluffy = state.fur === 'fluffy';
     out.whiskerLength = state.fur === 'fluffy' ? 1.2 : 1.0;
   }

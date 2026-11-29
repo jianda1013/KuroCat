@@ -1641,6 +1641,7 @@ fn cat_skin_properties_schema() -> Value {
         "tailColor": { "type": "string" },
         "tailTipColor": { "type": "string" },
         "tailFluffy": { "type": "boolean" },
+        "longHair": { "type": "boolean" },
         "tailStripes": { "type": "boolean" },
         "eyeColorTop": { "type": "string" },
         "eyeColorBottom": { "type": "string" },
