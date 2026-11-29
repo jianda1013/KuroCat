@@ -164,7 +164,9 @@
     "treat_flavor_salmon": "Salmon",
     "treat_flavor_bonito": "Bonito",
     "downloading_short": "Downloading...",
-    "update_failed_short": "Update failed"
+    "update_failed_short": "Update failed",
+    "create_cat": "Create cat",
+    "edit_cat": "Edit"
   },
   "breeds": {
     "black": "Black Cat",

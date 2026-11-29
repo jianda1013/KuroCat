@@ -493,6 +493,16 @@ function renderBreedPills(): void {
       dot.setAttribute('aria-hidden', 'true');
       dot.textContent = '✦';
       btn.appendChild(dot);
+
+      const edit = document.createElement('span');
+      edit.className = 'breed-edit-btn';
+      edit.dataset.action = 'edit-cat';
+      edit.dataset.catId = cat.id;
+      edit.title = t('menu.edit_cat');
+      edit.setAttribute('role', 'button');
+      edit.setAttribute('aria-label', `${t('menu.edit_cat')} ${label}`);
+      edit.textContent = '✎';
+      btn.appendChild(edit);
     }
 
     const accent = cat.accentColor || (cat.id === 'ragdoll' ? '#7ac7ff' : '#c8f538');
@@ -502,6 +512,13 @@ function renderBreedPills(): void {
     if (isActive) activeBtn = btn;
     breedPillsEl.appendChild(btn);
   }
+
+  const createBtn = document.createElement('button');
+  createBtn.type = 'button';
+  createBtn.className = 'breed-pill breed-pill-create';
+  createBtn.dataset.action = 'create-cat';
+  createBtn.textContent = `＋ ${t('menu.create_cat')}`;
+  breedPillsEl.appendChild(createBtn);
 
   if (!breedCollapsed && shouldScrollActiveBreed && activeBtn) {
     shouldScrollActiveBreed = false;
@@ -1105,6 +1122,12 @@ async function bootstrap(): Promise<void> {
       }
 
       switch (target.dataset.action) {
+        case 'create-cat':
+          void invoke('open_cat_studio', { catId: null });
+          break;
+        case 'edit-cat':
+          void invoke('open_cat_studio', { catId: target.dataset.catId ?? null });
+          break;
         case 'toggle-privacy':
           void applySettingsPatch({ privacyPasswordGuard: !(settings.privacyPasswordGuard !== false) });
           break;
