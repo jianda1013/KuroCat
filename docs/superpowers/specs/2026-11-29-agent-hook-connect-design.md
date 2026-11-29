@@ -92,10 +92,13 @@ Entries written (same as today's `get_agent_hooks_config`, with one addition):
   PreToolUse, PostToolUse, PostToolUseFailure, PermissionRequest, Stop,
   SessionEnd, **plus Notification** (permission/idle prompts; parser already
   handles them). Each appended as its own matcher group so user groups are untouched.
-- **Codex** → `~/.codex/hooks.json` (same event set as today) **and**
-  `~/.codex/config.toml`: `[features] codex_hooks = true` and a `notify` line.
-  If the user already has a non-KuroCat `notify`, leave it and skip ours
-  (hooks.json still covers done). Use `toml_edit` to preserve formatting/comments.
+- **Codex** → `~/.codex/hooks.json` only (respect `$CODEX_HOME` if set):
+  UserPromptSubmit, PreToolUse, PostToolUse, PermissionRequest, Interrupt,
+  Stop, SessionEnd. Per current Codex docs (learn.chatgpt.com/docs/hooks,
+  checked 2026-11-29) hooks are on by default, so **no `config.toml` edit** and
+  no `notify` line (revised from the first draft). `PostToolUseFailure` is not a
+  Codex event and is dropped. Codex skips new/changed hooks until the user
+  trusts them with `/hooks`, so the post-connect note for Codex says so.
 - **Cursor** → `~/.cursor/hooks.json` (`version: 1`): beforeSubmitPrompt,
   preToolUse, postToolUse, postToolUseFailure, stop.
 
@@ -110,8 +113,9 @@ Also fix the `"KuroCat.exe"` fallback in `get_agent_hooks_config`.
 
 ### Frontend: menu
 
-Replace the "Copy AI companion hook" item with an "AI Companion" section in
-`index.html` / `src/menuMain.ts`:
+Add an "AI Companion" block inside the existing "AI & MCP" card
+(`#mcp-card-body` in `menu.html`, driven by `src/menuMain.ts`); the existing
+"AI Setup Prompt" copy button stays, relabeled "Copy hook config (other tools)":
 
 ```
 AI Companion
@@ -140,12 +144,15 @@ small bundled samples if synthesis sounds bad — builder's call). Existing
   into file with user hooks (preserved byte-for-byte outside our entries where
   the format allows), idempotent re-connect, stale-path detection,
   disconnect leaves user hooks, unparseable file left untouched.
-- Codex TOML: existing `notify` preserved; comments preserved.
+- Codex: `$CODEX_HOME` respected; `config.toml` never touched.
 
 ## Left to the builder
 
 - Exact meow synthesis parameters, or switching to samples.
 - Whether the AI Companion rows live inline in the menu or in a small submenu,
   matching current menu styling.
-- Verify Codex's current hooks.json format and feature-flag name against Codex
-  docs before relying on the existing snippet (it may have changed).
+- JSON is rewritten pretty-printed (2-space). Key order is preserved by enabling
+  serde_json's `preserve_order` feature; whitespace/formatting otherwise
+  normalizes. Comments are not supported (these files are plain JSON).
+- Known limitation: some Cursor CLI builds reportedly ignore user-level
+  `~/.cursor/hooks.json`; the Cursor IDE honors it.
